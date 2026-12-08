@@ -13,14 +13,21 @@ import type {
   CreateOverrideRequestSchema,
   CreateSectionRequestSchema,
   CreateSlotRequestSchema,
+  CreateSpaceItemRequestSchema,
   CreateSubjectRequestSchema,
+  CreateSwapRequestSchema,
+  CreateUserRequestSchema,
   DraftSlotDTO,
+  PinSpaceItemRequestSchema,
+  RespondSwapRequestSchema,
   SectionLiveStatusDTO,
   UpdateAttendanceSessionRequestSchema,
   UpdateCalendarEventRequestSchema,
   UpdateMyPreferencesRequestSchema,
   UpdateSectionRequestSchema,
   UpdateSlotRequestSchema,
+  UpdateUserRequestSchema,
+  VotePollRequestSchema,
   detectSlotConflicts,
 } from '@smart-timetable/shared';
 import type { z } from 'zod';
@@ -28,10 +35,13 @@ import type {
   AttendanceSessionDTO,
   AttendanceSessionWithRecordsDTO,
   CalendarEventDTO,
+  FacultySwapRequestDTO,
   MutationAuditLogDTO,
   RoutineCushionApiResponse,
   SectionDTO,
+  SectionPresenceTodayResponse,
   SectionRosterResponse,
+  SectionSpaceItemDTO,
   SlotOverrideDTO,
   StudentAttendanceSummaryResponse,
   SubjectDTO,
@@ -207,6 +217,11 @@ export const api = {
     request<{ status: SectionLiveStatusDTO }>(`/sections/${encodeURIComponent(id)}/status`),
   sectionRoster: (id: string) =>
     request<SectionRosterResponse>(`/sections/${encodeURIComponent(id)}/roster`),
+  sectionPresenceToday: (id: string, query?: { date?: string }) =>
+    request<SectionPresenceTodayResponse>(
+      `/sections/${encodeURIComponent(id)}/presence/today`,
+      { query },
+    ),
   createSection: (body: Input<typeof CreateSectionRequestSchema>) =>
     request<{ section: SectionDTO } & MutationAck>('/sections', { method: 'POST', body }),
   updateSection: (id: string, body: Input<typeof UpdateSectionRequestSchema>) =>
@@ -227,6 +242,18 @@ export const api = {
     request<{ subject: SubjectDTO } & MutationAck>('/subjects', { method: 'POST', body }),
   listUsers: (query?: { role?: UserRole; section_id?: string }) =>
     request<{ users: UserDTO[] }>('/users', { query }),
+  createUser: (body: Input<typeof CreateUserRequestSchema>) =>
+    request<{ user: UserDTO } & MutationAck>('/users', { method: 'POST', body }),
+  updateUser: (id: string, body: Input<typeof UpdateUserRequestSchema>) =>
+    request<{ user: UserDTO } & MutationAck>(`/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body,
+    }),
+  deleteUser: (id: string) =>
+    request<{ deleted: boolean; user_id: string } & MutationAck>(
+      `/users/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
 
   // Timetable slots
   listSlots: (query?: { section_id?: string; teacher_id?: string; day_of_week?: number; lab_batch?: string }) =>
@@ -336,4 +363,40 @@ export const api = {
       restored_entity_type: string;
       restored_entity_id: string;
     }>(`/audit/${encodeURIComponent(actionId)}/undo`, { method: 'POST' }),
+
+  // Faculty-to-Faculty Direct Slot Swaps (V3)
+  listSwaps: () => request<{ swaps: FacultySwapRequestDTO[] }>('/swaps'),
+  createSwap: (body: Input<typeof CreateSwapRequestSchema>) =>
+    request<{ swap: FacultySwapRequestDTO } & MutationAck>('/swaps', { method: 'POST', body }),
+  respondSwap: (id: string, body: Input<typeof RespondSwapRequestSchema>) =>
+    request<{ swap: FacultySwapRequestDTO; overrides?: SlotOverrideDTO[] } & MutationAck>(
+      `/swaps/${encodeURIComponent(id)}/respond`,
+      { method: 'PATCH', body },
+    ),
+
+  // Section Spaces & CR Timing Polls (V3)
+  listSpaceItems: (sectionId: string) =>
+    request<{ items: SectionSpaceItemDTO[] }>(
+      `/spaces/${encodeURIComponent(sectionId)}/items`,
+    ),
+  createSpaceItem: (sectionId: string, body: Input<typeof CreateSpaceItemRequestSchema>) =>
+    request<{ item: SectionSpaceItemDTO } & MutationAck>(
+      `/spaces/${encodeURIComponent(sectionId)}/items`,
+      { method: 'POST', body },
+    ),
+  deleteSpaceItem: (sectionId: string, id: string) =>
+    request<{ deleted: boolean; item_id: string } & MutationAck>(
+      `/spaces/${encodeURIComponent(sectionId)}/items/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+  voteSpacePoll: (pollId: string, body: Input<typeof VotePollRequestSchema>) =>
+    request<{ item: SectionSpaceItemDTO }>(`/spaces/polls/${encodeURIComponent(pollId)}/vote`, {
+      method: 'POST',
+      body,
+    }),
+  pinSpaceItem: (itemId: string, body: Input<typeof PinSpaceItemRequestSchema>) =>
+    request<{ item: SectionSpaceItemDTO } & MutationAck>(
+      `/spaces/items/${encodeURIComponent(itemId)}/pin`,
+      { method: 'PATCH', body },
+    ),
 };

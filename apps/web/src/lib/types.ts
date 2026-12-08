@@ -3,6 +3,7 @@
  * DTOs are re-exported from the frozen V0 contract package.
  */
 import type {
+  AcademicMode,
   AlarmContext,
   AttendanceMetrics,
   AttendanceRecordDTO,
@@ -11,14 +12,20 @@ import type {
   CalendarEventDTO,
   CalendarEventType,
   CalendarScope,
+  CulturalThemeTag,
   EffectiveDaySlot,
+  FacultySwapRequestDTO,
   MutationAuditLogDTO,
+  PollOption,
   PublicRosterMemberDTO,
   RoutineCushionResult,
   SectionDTO,
+  SectionSpaceItemDTO,
   SlotOverrideDTO,
+  SpaceItemType,
   SubjectAttendanceSummary,
   SubjectDTO,
+  SwapStatus,
   TimetableSlotDTO,
   UserDTO,
   UserPreferences,
@@ -26,6 +33,7 @@ import type {
 } from '@smart-timetable/shared';
 
 export type {
+  AcademicMode,
   AlarmContext,
   AttendanceMetrics,
   AttendanceRecordDTO,
@@ -34,21 +42,27 @@ export type {
   CalendarEventDTO,
   CalendarEventType,
   CalendarScope,
+  CulturalThemeTag,
   EffectiveDaySlot,
+  FacultySwapRequestDTO,
   MutationAuditLogDTO,
+  PollOption,
   PublicRosterMemberDTO,
   RoutineCushionResult,
   SectionDTO,
+  SectionSpaceItemDTO,
   SlotOverrideDTO,
+  SpaceItemType,
   SubjectAttendanceSummary,
   SubjectDTO,
+  SwapStatus,
   TimetableSlotDTO,
   UserDTO,
   UserPreferences,
   UserRole,
 };
 
-export type AppTab = 'timetable' | 'attendance' | 'calendar' | 'settings';
+export type AppTab = 'timetable' | 'attendance' | 'calendar' | 'campus' | 'settings';
 
 export interface AttendanceSessionWithRecordsDTO extends AttendanceSessionDTO {
   records: AttendanceRecordDTO[];
@@ -77,6 +91,16 @@ export interface SectionRosterResponse {
   section_code: string;
   total_joined: number;
   members: Array<UserDTO | PublicRosterMemberDTO>;
+}
+
+export interface SectionPresenceTodayResponse {
+  section_id: string;
+  section_code: string;
+  date: string;
+  total_students: number;
+  present_count: number;
+  sessions_marked: number;
+  presence_label: string;
 }
 
 export interface RoutineCushionApiResponse extends RoutineCushionResult {

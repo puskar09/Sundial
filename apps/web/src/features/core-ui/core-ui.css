@@ -102,14 +102,14 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 34px;
-  padding: 0 14px;
+  padding: 0 11px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-muted);
-  font-size: 0.84rem;
+  font-size: 0.81rem;
   font-weight: 600;
   white-space: nowrap;
   transition-property: color;
@@ -186,14 +186,14 @@
   .cui-mobile-dock {
     position: fixed;
     bottom: max(12px, env(safe-area-inset-bottom));
-    left: 16px;
-    right: 16px;
+    left: 12px;
+    right: 12px;
     z-index: 45;
     height: 62px;
-    padding: 5px;
+    padding: 4px;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
     background: var(--glass-bg-elevated);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -212,9 +212,13 @@
     border-radius: var(--radius-pill);
     background: transparent;
     color: var(--ink-muted);
-    font-size: 0.68rem;
+    font-size: 0.64rem;
     font-weight: 600;
     min-height: 44px;
+    padding: 0 2px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
   }
   .cui-dock-tab[data-active='true'] {
     color: var(--ink-on-brand);
@@ -384,4 +388,40 @@
     right: 16px;
     max-width: none;
   }
+}
+
+/* --- Campus / Spaces Mode Switcher (Teacher & Admin on Campus tab) ----- */
+.cui-campus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.cui-campus-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-sunk);
+  border: 1px solid var(--glass-border);
+}
+.cui-campus-switch-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.83rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cui-campus-switch-btn[data-active='true'] {
+  color: var(--ink-on-brand);
 }

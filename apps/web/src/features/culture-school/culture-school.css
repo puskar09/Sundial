@@ -1,0 +1,718 @@
+/* =============================================================================
+   Culture & School Mode — Spatial Frosted Glass & Restrained Seasonal OKLCH
+   Warm Ivory Light / Deep Warm Obsidian Dark, zero childish clutter, WCAG AA.
+   ============================================================================= */
+
+/* --- Cultural Mood OKLCH Token Matrix (Light Mode) ------------------------- */
+html[data-cultural-mood='diwali'] {
+  --cs-mood-accent: oklch(0.66 0.135 72);
+  --cs-mood-secondary: oklch(0.75 0.11 55);
+  --cs-mood-glow-a: oklch(0.76 0.125 74 / 0.16);
+  --cs-mood-glow-b: oklch(0.72 0.115 52 / 0.11);
+  --cs-mood-hairline-a: oklch(0.66 0.135 72 / 0.68);
+  --cs-mood-hairline-b: oklch(0.78 0.13 84 / 0.85);
+  --cs-mood-chip-bg: oklch(0.955 0.032 78 / 0.82);
+  --cs-mood-chip-ink: oklch(0.32 0.085 62);
+  --cs-mood-chip-border: oklch(0.72 0.1 72 / 0.36);
+}
+
+html[data-cultural-mood='holi'] {
+  --cs-mood-accent: oklch(0.62 0.125 18);
+  --cs-mood-secondary: oklch(0.64 0.085 182);
+  --cs-mood-glow-a: oklch(0.74 0.105 18 / 0.13);
+  --cs-mood-glow-b: oklch(0.75 0.085 182 / 0.12);
+  --cs-mood-hairline-a: oklch(0.64 0.12 18 / 0.62);
+  --cs-mood-hairline-b: oklch(0.66 0.095 182 / 0.68);
+  --cs-mood-chip-bg: oklch(0.96 0.022 25 / 0.82);
+  --cs-mood-chip-ink: oklch(0.34 0.095 20);
+  --cs-mood-chip-border: oklch(0.7 0.09 20 / 0.32);
+}
+
+html[data-cultural-mood='exam_zen'] {
+  --cs-mood-accent: oklch(0.46 0.015 70);
+  --cs-mood-secondary: oklch(0.64 0.012 78);
+  --cs-mood-glow-a: oklch(0.72 0.012 75 / 0.11);
+  --cs-mood-glow-b: oklch(0.62 0.014 70 / 0.08);
+  --cs-mood-hairline-a: oklch(0.52 0.015 70 / 0.48);
+  --cs-mood-hairline-b: oklch(0.68 0.014 78 / 0.58);
+  --cs-mood-chip-bg: oklch(0.945 0.008 78 / 0.84);
+  --cs-mood-chip-ink: oklch(0.28 0.016 68);
+  --cs-mood-chip-border: oklch(0.64 0.014 72 / 0.32);
+}
+
+html[data-cultural-mood='campus_fest'] {
+  --cs-mood-accent: oklch(0.53 0.145 22);
+  --cs-mood-secondary: oklch(0.71 0.125 76);
+  --cs-mood-glow-a: oklch(0.64 0.13 22 / 0.14);
+  --cs-mood-glow-b: oklch(0.76 0.115 76 / 0.12);
+  --cs-mood-hairline-a: oklch(0.55 0.145 22 / 0.72);
+  --cs-mood-hairline-b: oklch(0.74 0.125 76 / 0.78);
+  --cs-mood-chip-bg: oklch(0.955 0.03 24 / 0.84);
+  --cs-mood-chip-ink: oklch(0.35 0.12 22);
+  --cs-mood-chip-border: oklch(0.62 0.12 24 / 0.34);
+}
+
+html[data-cultural-mood='monsoon'] {
+  --cs-mood-accent: oklch(0.54 0.072 228);
+  --cs-mood-secondary: oklch(0.62 0.052 196);
+  --cs-mood-glow-a: oklch(0.68 0.065 228 / 0.14);
+  --cs-mood-glow-b: oklch(0.72 0.05 196 / 0.11);
+  --cs-mood-hairline-a: oklch(0.56 0.075 228 / 0.64);
+  --cs-mood-hairline-b: oklch(0.65 0.055 196 / 0.72);
+  --cs-mood-chip-bg: oklch(0.945 0.02 228 / 0.84);
+  --cs-mood-chip-ink: oklch(0.3 0.065 228);
+  --cs-mood-chip-border: oklch(0.66 0.055 228 / 0.34);
+}
+
+/* --- Cultural Mood OKLCH Token Matrix (Dark Mode) -------------------------- */
+html[data-theme='dark'][data-cultural-mood='diwali'] {
+  --cs-mood-accent: oklch(0.78 0.125 75);
+  --cs-mood-secondary: oklch(0.66 0.12 52);
+  --cs-mood-glow-a: oklch(0.76 0.13 74 / 0.15);
+  --cs-mood-glow-b: oklch(0.64 0.115 50 / 0.1);
+  --cs-mood-hairline-a: oklch(0.78 0.13 75 / 0.65);
+  --cs-mood-hairline-b: oklch(0.84 0.12 85 / 0.82);
+  --cs-mood-chip-bg: oklch(0.28 0.036 68 / 0.78);
+  --cs-mood-chip-ink: oklch(0.92 0.075 78);
+  --cs-mood-chip-border: oklch(0.76 0.1 74 / 0.3);
+}
+
+html[data-theme='dark'][data-cultural-mood='holi'] {
+  --cs-mood-accent: oklch(0.73 0.115 18);
+  --cs-mood-secondary: oklch(0.74 0.085 182);
+  --cs-mood-glow-a: oklch(0.68 0.11 18 / 0.13);
+  --cs-mood-glow-b: oklch(0.68 0.085 182 / 0.12);
+  --cs-mood-hairline-a: oklch(0.74 0.115 18 / 0.62);
+  --cs-mood-hairline-b: oklch(0.74 0.09 182 / 0.68);
+  --cs-mood-chip-bg: oklch(0.27 0.03 20 / 0.78);
+  --cs-mood-chip-ink: oklch(0.92 0.06 20);
+  --cs-mood-chip-border: oklch(0.74 0.085 20 / 0.28);
+}
+
+html[data-theme='dark'][data-cultural-mood='exam_zen'] {
+  --cs-mood-accent: oklch(0.78 0.012 78);
+  --cs-mood-secondary: oklch(0.6 0.014 70);
+  --cs-mood-glow-a: oklch(0.68 0.01 75 / 0.09);
+  --cs-mood-glow-b: oklch(0.55 0.012 70 / 0.07);
+  --cs-mood-hairline-a: oklch(0.76 0.012 78 / 0.36);
+  --cs-mood-hairline-b: oklch(0.86 0.01 82 / 0.45);
+  --cs-mood-chip-bg: oklch(0.26 0.012 68 / 0.8);
+  --cs-mood-chip-ink: oklch(0.91 0.012 82);
+  --cs-mood-chip-border: oklch(0.82 0.012 78 / 0.22);
+}
+
+html[data-theme='dark'][data-cultural-mood='campus_fest'] {
+  --cs-mood-accent: oklch(0.69 0.14 24);
+  --cs-mood-secondary: oklch(0.8 0.115 78);
+  --cs-mood-glow-a: oklch(0.62 0.135 24 / 0.14);
+  --cs-mood-glow-b: oklch(0.74 0.115 78 / 0.11);
+  --cs-mood-hairline-a: oklch(0.7 0.14 24 / 0.68);
+  --cs-mood-hairline-b: oklch(0.82 0.12 78 / 0.78);
+  --cs-mood-chip-bg: oklch(0.28 0.042 24 / 0.8);
+  --cs-mood-chip-ink: oklch(0.92 0.07 26);
+  --cs-mood-chip-border: oklch(0.72 0.115 24 / 0.3);
+}
+
+html[data-theme='dark'][data-cultural-mood='monsoon'] {
+  --cs-mood-accent: oklch(0.72 0.07 226);
+  --cs-mood-secondary: oklch(0.74 0.05 196);
+  --cs-mood-glow-a: oklch(0.62 0.068 226 / 0.15);
+  --cs-mood-glow-b: oklch(0.64 0.052 196 / 0.11);
+  --cs-mood-hairline-a: oklch(0.72 0.072 226 / 0.6);
+  --cs-mood-hairline-b: oklch(0.75 0.055 196 / 0.68);
+  --cs-mood-chip-bg: oklch(0.26 0.028 228 / 0.8);
+  --cs-mood-chip-ink: oklch(0.91 0.048 224);
+  --cs-mood-chip-border: oklch(0.72 0.062 226 / 0.28);
+}
+
+/* --- Ambient Fixed Layer (z-index: 1, strictly non-interactive) ------------ */
+.cs-mood-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.cs-mood-hairline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--cs-mood-hairline-a, transparent) 22%,
+    var(--cs-mood-hairline-b, transparent) 50%,
+    var(--cs-mood-hairline-a, transparent) 78%,
+    transparent 100%
+  );
+  opacity: 0.92;
+}
+
+.cs-mood-glow {
+  position: absolute;
+  top: -14rem;
+  left: 50%;
+  width: min(82rem, 130vw);
+  height: 28rem;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse 62% 58% at 50% 35%,
+    var(--cs-mood-glow-a, transparent) 0%,
+    transparent 74%
+  );
+  animation: cs-ambient-breathe 14s var(--ease-in-out) infinite;
+}
+
+.cs-mood-counter-glow {
+  position: absolute;
+  right: -12rem;
+  bottom: -14rem;
+  width: min(46rem, 90vw);
+  height: 30rem;
+  background: radial-gradient(
+    ellipse 58% 58% at 62% 62%,
+    var(--cs-mood-glow-b, transparent) 0%,
+    transparent 72%
+  );
+}
+
+.cs-mood-layer[data-mood='holi'] .cs-mood-glow {
+  background:
+    radial-gradient(
+      ellipse 42% 56% at 32% 34%,
+      var(--cs-mood-glow-a, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 44% 56% at 68% 36%,
+      var(--cs-mood-glow-b, transparent) 0%,
+      transparent 72%
+    );
+}
+
+.cs-mood-layer[data-mood='exam_zen'] .cs-mood-glow {
+  animation: none;
+}
+
+@keyframes cs-ambient-breathe {
+  0%,
+  100% {
+    opacity: 0.84;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.035);
+  }
+}
+
+/* --- Compact Header Mood Status Chip --------------------------------------- */
+.cs-mood-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.18rem 0.42rem 0.18rem 0.72rem;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--cs-mood-chip-bg, var(--glass-bg-elevated));
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px) saturate(165%));
+  backdrop-filter: var(--glass-blur, blur(16px) saturate(165%));
+  border: 1px solid var(--cs-mood-chip-border, var(--glass-border));
+  box-shadow: var(--shadow-ambient);
+  color: var(--cs-mood-chip-ink, var(--ink));
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.cs-mood-chip-trigger,
+.cs-mood-chip-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.46rem;
+  min-width: 0;
+}
+
+.cs-mood-chip-trigger {
+  border: 0;
+  padding: 0.12rem 0.2rem 0.12rem 0;
+  background: transparent;
+  color: inherit;
+  border-radius: var(--radius-pill, 999px);
+  transition-property: opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.cs-mood-chip-trigger:hover {
+  opacity: 0.84;
+}
+
+.cs-mood-chip-dot {
+  width: 0.46rem;
+  height: 0.46rem;
+  border-radius: 999px;
+  background: var(--cs-mood-accent, var(--brand));
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--cs-mood-accent, var(--brand)) 22%, transparent);
+  flex-shrink: 0;
+}
+
+.cs-mood-chip-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-mood-chip-tag {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.42rem;
+  border-radius: var(--radius-pill, 999px);
+  background: color-mix(in oklch, var(--cs-mood-accent, var(--brand)) 16%, transparent);
+  color: inherit;
+  flex-shrink: 0;
+}
+
+.cs-mood-chip-close {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  flex-shrink: 0;
+  transition-property: background-color, opacity;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.cs-mood-chip-close:hover {
+  opacity: 1;
+  background: color-mix(in oklch, var(--cs-mood-accent, var(--brand)) 16%, transparent);
+}
+
+/* --- Settings Studio Card (Matches AlarmsSettingsPanel) -------------------- */
+.cs-scope {
+  --cs-glass: var(--glass-bg, oklch(0.992 0.006 85 / 0.72));
+  --cs-glass-elevated: var(--glass-bg-elevated, oklch(0.995 0.005 85 / 0.86));
+  --cs-glass-sunk: var(--glass-bg-sunk, oklch(0.935 0.012 80 / 0.58));
+  --cs-border: var(--glass-border, oklch(0.76 0.018 75 / 0.34));
+  --cs-blur: var(--glass-blur, blur(16px) saturate(165%));
+  --cs-shadow: var(--shadow-ambient);
+  --cs-divider: oklch(0.72 0.016 75 / 0.22);
+
+  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+html[data-theme='dark'] .cs-scope {
+  --cs-glass: var(--glass-bg, oklch(0.235 0.014 62 / 0.62));
+  --cs-glass-elevated: var(--glass-bg-elevated, oklch(0.265 0.015 62 / 0.82));
+  --cs-glass-sunk: var(--glass-bg-sunk, oklch(0.145 0.01 60 / 0.64));
+  --cs-border: var(--glass-border, oklch(0.88 0.015 80 / 0.14));
+  --cs-blur: var(--glass-blur, blur(18px) saturate(155%));
+  --cs-divider: oklch(0.85 0.015 80 / 0.1);
+}
+
+.cs-glass-panel {
+  background: var(--cs-glass);
+  -webkit-backdrop-filter: var(--cs-blur);
+  backdrop-filter: var(--cs-blur);
+  border: 1px solid var(--cs-border);
+  border-radius: var(--radius-shell, 22px);
+  box-shadow: var(--cs-shadow);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .cs-glass-panel,
+  .cs-mood-chip {
+    background: var(--surface);
+  }
+}
+
+.cs-card {
+  padding: 1.35rem 1.5rem;
+  display: grid;
+  gap: 1.1rem;
+}
+
+.cs-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.cs-head-copy {
+  display: grid;
+  gap: 0.24rem;
+  min-width: 0;
+}
+
+.cs-section-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.cs-section-sub {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.cs-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.68rem;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--cs-glass-sunk);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cs-error-note {
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  background: var(--cancelled-soft);
+  color: var(--cancelled-ink);
+  font-size: 0.82rem;
+  font-weight: 550;
+}
+
+.cs-settings-list {
+  display: grid;
+}
+
+.cs-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 0.25rem;
+  border-bottom: 1px solid var(--cs-divider);
+}
+
+.cs-setting-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.2rem;
+}
+
+.cs-setting-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.8rem;
+}
+
+.cs-setting-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-setting-info {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.cs-setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 620;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.cs-setting-desc {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+/* --- Academic Mode Segmented Toggle ---------------------------------------- */
+.cs-segment-group {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.26rem;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--cs-glass-sunk);
+  width: min(24rem, 100%);
+}
+
+.cs-segment-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  font-weight: 620;
+}
+
+.cs-segment-btn:hover:not([aria-pressed='true']) {
+  color: var(--ink);
+}
+
+.cs-segment-btn[aria-pressed='true'],
+.cs-segment-btn[aria-pressed='true']:hover {
+  color: var(--ink-on-brand);
+}
+
+.cs-segment-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--brand);
+  box-shadow: 0 4px 12px -4px color-mix(in oklch, var(--brand) 48%, transparent);
+  z-index: 0;
+}
+
+.cs-segment-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  white-space: nowrap;
+}
+
+/* --- Concise Terminology Preview Well (No Nested Border Box) --------------- */
+.cs-term-preview {
+  display: grid;
+  gap: 0.48rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: 14px;
+  background: var(--cs-glass-sunk);
+}
+
+.cs-term-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.95rem;
+  font-size: 0.8rem;
+}
+
+.cs-term-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.cs-term-active {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.cs-term-muted {
+  color: var(--ink-muted);
+}
+
+.cs-term-arrow {
+  color: var(--ink-faint);
+  flex-shrink: 0;
+}
+
+.cs-term-footnote {
+  font-size: 0.77rem;
+  color: var(--ink-muted);
+}
+
+.cs-term-footnote strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+/* --- Tactile Glass Switch (Aligned with AlarmsSettingsPanel) --------------- */
+.cs-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 3rem;
+  height: 1.7rem;
+  padding: 0.18rem;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--cs-border);
+  background: var(--cs-glass-sunk);
+  flex-shrink: 0;
+  transition-property: background-color, border-color;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+}
+
+.cs-switch[aria-checked='true'] {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.cs-switch-thumb {
+  width: 1.28rem;
+  height: 1.28rem;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px oklch(0.15 0.02 60 / 0.28);
+  transform: translateX(0);
+  transition-property: transform;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+}
+
+.cs-switch[aria-checked='true'] .cs-switch-thumb {
+  transform: translateX(1.28rem);
+  background: var(--ink-on-brand);
+}
+
+/* --- Seasonal Mood Selector Pill Strip ------------------------------------- */
+.cs-mood-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  padding: 0.3rem;
+  border-radius: 18px;
+  background: var(--cs-glass-sunk);
+}
+
+.cs-mood-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.05rem;
+  padding: 0 0.82rem;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cs-mood-btn:hover:not([aria-pressed='true']) {
+  color: var(--ink);
+}
+
+.cs-mood-btn[aria-pressed='true'],
+.cs-mood-btn[aria-pressed='true']:hover {
+  color: var(--ink-on-brand);
+}
+
+.cs-mood-btn-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--brand);
+  z-index: 0;
+}
+
+.cs-mood-btn-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  white-space: nowrap;
+}
+
+.cs-mood-swatch {
+  width: 0.52rem;
+  height: 0.52rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px oklch(1 0 0 / 0.35);
+}
+
+.cs-mood-btn[aria-pressed='true'] .cs-mood-swatch {
+  box-shadow: 0 0 0 1.5px color-mix(in oklch, var(--ink-on-brand) 55%, transparent);
+}
+
+.cs-mood-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 14px;
+  background: var(--cs-glass-sunk);
+}
+
+.cs-mood-status-dot {
+  width: 0.56rem;
+  height: 0.56rem;
+  border-radius: 999px;
+  margin-top: 0.34rem;
+  flex-shrink: 0;
+}
+
+.cs-mood-status-copy {
+  display: grid;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.cs-mood-status-title {
+  font-size: 0.82rem;
+  font-weight: 620;
+  color: var(--ink);
+}
+
+.cs-mood-status-desc {
+  font-size: 0.77rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+/* --- Mobile Ergonomics ----------------------------------------------------- */
+@media (max-width: 560px) {
+  .cs-card {
+    padding: 1.1rem;
+  }
+
+  .cs-segment-group {
+    width: 100%;
+  }
+
+  .cs-segment-btn {
+    padding: 0 0.6rem;
+    font-size: 0.8rem;
+  }
+}
+
+/* --- Reduced Motion Compliance --------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .cs-mood-glow {
+    animation: none;
+  }
+}
+
+html[data-reduced-motion='true'] .cs-mood-glow {
+  animation: none;
+}

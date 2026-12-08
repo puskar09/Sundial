@@ -606,6 +606,10 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
       setParseError('Unsupported file. Use a PDF, PNG or JPG.');
       return;
     }
+    if (f.size === 0) {
+      setParseError('Selected file is empty (0 bytes). Choose a valid PDF, PNG or JPG.');
+      return;
+    }
     if (f.size > MAX_UPLOAD_BYTES) {
       setParseError('File is larger than 10 MB. Try a smaller scan or paste the text instead.');
       return;

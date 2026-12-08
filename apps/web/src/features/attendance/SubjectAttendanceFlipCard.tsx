@@ -4,6 +4,7 @@ import { RefreshCw, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
 import type { StudentSubjectAttendanceItem } from '../../lib/types';
+import { useAcademicTerms } from '../culture-school';
 import { WhatIfSimulator } from './WhatIfSimulator';
 import './attendance.css';
 
@@ -49,12 +50,12 @@ export function SubjectAttendanceFlipCard({
   const osReduced = useReducedMotion() ?? false;
   const reduced = reducedMotion || osReduced;
   const [flipped, setFlipped] = useState(false);
+  const terms = useAcademicTerms();
 
   const unitWeight = Math.max(1, item.unit_weight);
-  const weightLabel =
-    unitWeight > 1
-      ? `${unitWeight}x ${SESSION_TYPE_LABEL[item.session_type]}`
-      : SESSION_TYPE_LABEL[item.session_type];
+  const typeLabel =
+    item.session_type === 'lecture' ? terms.unit : SESSION_TYPE_LABEL[item.session_type];
+  const weightLabel = unitWeight > 1 ? `${unitWeight}x ${typeLabel}` : typeLabel;
 
   function handleFlipToBack() {
     onSelect?.(item.subject_id);
@@ -105,7 +106,7 @@ export function SubjectAttendanceFlipCard({
           {item.total_units === 0
             ? 'No sessions yet'
             : item.meets_threshold
-              ? `${item.safe_bunks}u safe bunk`
+              ? `${item.safe_bunks}u ${terms.safeBunks.toLowerCase()}`
               : `Need ${item.recovery_streak}u streak`}
         </span>
         {item.excluded_cancelled_sessions + item.excluded_holiday_sessions > 0 ? (
@@ -164,7 +165,7 @@ export function SubjectAttendanceFlipCard({
           {item.total_units === 0
             ? 'No conducted sessions yet'
             : item.meets_threshold
-              ? `Safe Bunks (b_max): ${item.safe_bunks} unit${item.safe_bunks === 1 ? '' : 's'}${
+              ? `${terms.safeBunks} (b_max): ${item.safe_bunks} unit${item.safe_bunks === 1 ? '' : 's'}${
                   unitWeight > 1 ? ` (${safeClassEquiv} lab${safeClassEquiv === 1 ? '' : 's'})` : ''
                 }`
               : `Recovery Streak (r_min): ${item.recovery_streak} unit${item.recovery_streak === 1 ? '' : 's'} needed${

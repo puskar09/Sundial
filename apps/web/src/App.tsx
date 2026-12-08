@@ -1,5 +1,6 @@
 import { DEFAULT_USER_PREFERENCES } from '@smart-timetable/shared';
-import { CalendarPlus, History, Plus, Radio, SlidersHorizontal } from 'lucide-react';
+import { CalendarPlus, Command, History, MessagesSquare, Plus, Radio, SlidersHorizontal } from 'lucide-react';
+import { motion } from 'motion/react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActiveAlarmBanner,
@@ -22,7 +23,17 @@ import {
   type DayItem,
   type NowClock,
 } from './features/core-ui';
+import {
+  AcademicModeProvider,
+  CulturalMoodChip,
+  CulturalMoodLayer,
+  CultureSchoolControls,
+  getAcademicTerms,
+  resolveActiveMood,
+  type ManualMoodSetting,
+} from './features/culture-school';
 import { NowNextDepthDeck, type ResolvedDaySlotItem } from './features/motion-3d';
+import { CampusCommandWorkspace } from './features/multi-section';
 import {
   LiveChangeFeed,
   LiveStatusBroadcastDrawer,
@@ -32,6 +43,7 @@ import {
   useSectionLiveStream,
   type BroadcastSlotTarget,
 } from './features/realtime-ocr';
+import { SectionSpacesPanel } from './features/spaces-polls';
 import { SolarSkyHorizon3D } from './features/viz-3d';
 import {
   API_BASE_URL,
@@ -64,6 +76,7 @@ const LazyAttendanceOrbital3D = lazy(() => import('./features/viz-3d/AttendanceO
 
 const TOKEN_KEY = 'st.token';
 const THEME_KEY = 'st.theme';
+const CAMPUS_VIEW_SPRING = { type: 'spring' as const, stiffness: 460, damping: 36, mass: 0.9 };
 
 configureRealtimeOcrApi({ baseUrl: API_BASE_URL });
 
@@ -90,6 +103,8 @@ export function App() {
   const [serverDemoMode, setServerDemoMode] = useState(true);
   const [presentationOn, setPresentationOn] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('timetable');
+  const [campusModeView, setCampusModeView] = useState<'command' | 'spaces'>('command');
+  const [manualMood, setManualMood] = useState<ManualMoodSetting>('auto');
 
   const [token, setToken] = useState<string | null>(() => {
     try {
@@ -129,6 +144,10 @@ export function App() {
   const prefs = useMemo(
     () => ({ ...DEFAULT_USER_PREFERENCES, ...(user?.preferences_json ?? {}) }),
     [user?.preferences_json],
+  );
+  const terms = useMemo(
+    () => getAcademicTerms(user?.academic_mode ?? 'college'),
+    [user?.academic_mode],
   );
   const microAudioRef = useRef(prefs.enable_micro_audio);
   useEffect(() => {
@@ -174,6 +193,7 @@ export function App() {
     setStudentAttendance(null);
     setCalendarEvents([]);
     setActiveTab('timetable');
+    setManualMood('auto');
     try {
       localStorage.removeItem(TOKEN_KEY);
     } catch {
@@ -382,6 +402,7 @@ export function App() {
       setUser(res.user);
       setSimClock(buildSimulatedClock('10:42', demoDate()));
       setUndoToast(null);
+      setManualMood('auto');
       await loadSections();
       if (res.user.section_id) {
         setActiveSectionId(res.user.section_id);
@@ -431,10 +452,10 @@ export function App() {
       subjects,
       overrides,
       teacherNames,
-      labBatch: labBatchFilter,
+      labBatch: terms.showLabBatches ? labBatchFilter : 'ALL',
       now: activeClock,
     });
-  }, [activeSectionId, activeClock, slots, subjects, overrides, teacherNames, labBatchFilter]);
+  }, [activeSectionId, activeClock, slots, subjects, overrides, teacherNames, labBatchFilter, terms.showLabBatches]);
 
   const deckSlots: ResolvedDaySlotItem[] = useMemo(() => todayItems, [todayItems]);
   const slotLabelMap = useMemo(() => buildSlotLabelMap(slots, subjects), [slots, subjects]);
@@ -457,6 +478,17 @@ export function App() {
     }
     return map;
   }, [studentAttendance]);
+
+  const resolvedMood = useMemo(
+    () =>
+      resolveActiveMood(
+        calendarEvents,
+        activeClock.date,
+        manualMood,
+        Boolean(user && prefs.enable_cultural_moods),
+      ),
+    [calendarEvents, activeClock.date, manualMood, user, prefs.enable_cultural_moods],
+  );
 
   const {
     alarms,
@@ -507,12 +539,15 @@ export function App() {
   }
 
   const solarBackdrop = (
-    <SolarSkyHorizon3D
-      timeHHMM={activeClock.time}
-      theme={theme}
-      enabled={prefs.enable_3d_orb}
-      reducedMotion={prefs.reduced_motion}
-    />
+    <>
+      <SolarSkyHorizon3D
+        timeHHMM={activeClock.time}
+        theme={theme}
+        enabled={prefs.enable_3d_orb}
+        reducedMotion={prefs.reduced_motion}
+      />
+      <CulturalMoodLayer activeTag={resolvedMood.tag} reducedMotion={prefs.reduced_motion} />
+    </>
   );
 
   if (booting) {
@@ -552,8 +587,10 @@ export function App() {
     todayItems.find((i) => i.slotDbId && i.status !== 'completed') ??
     todayItems.find((i) => i.slotDbId);
 
+  const isPrivilegedCampus = user.role === 'teacher' || user.role === 'admin';
+
   return (
-    <>
+    <AcademicModeProvider mode={user.academic_mode}>
       {solarBackdrop}
 
       <div className="shell-stage">
@@ -575,6 +612,7 @@ export function App() {
           onLogout={() => void handleLogout()}
           canEdit={canEditCrud}
           pendingCount={user.role === 'teacher' || user.role === 'admin' ? pendingCrCount : 0}
+          academicMode={user.academic_mode}
         />
 
         <main className="shell-container shell-main">
@@ -600,6 +638,18 @@ export function App() {
             </div>
           ) : null}
 
+          {resolvedMood.tag ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
+              <CulturalMoodChip
+                tag={resolvedMood.tag}
+                sourceEventTitle={resolvedMood.sourceEventTitle}
+                isManual={resolvedMood.isManual}
+                onDismiss={() => setManualMood('off')}
+                onOpenSettings={() => setActiveTab('settings')}
+              />
+            </div>
+          ) : null}
+
           <ActiveAlarmBanner
             alarms={alarms}
             enabled={prefs.alarms_enabled}
@@ -622,7 +672,7 @@ export function App() {
                 }}
               />
 
-              {/* Compact workspace action strip (when relevant for role) */}
+              {/* Compact workspace action strip */}
               {(canSeedTimetable || canBroadcast || canEditCrud || (serverDemoMode && !presentationOn)) ? (
                 <div
                   style={{
@@ -635,7 +685,7 @@ export function App() {
                 >
                   <div>
                     <p className="eyebrow">
-                      {activeSection?.code ?? 'Section'} · {activeClock.date} · {activeClock.time}
+                      {activeSection ? terms.formatSection(activeSection.code) : terms.section} · {activeClock.date} · {activeClock.time}
                     </p>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem' }}>
@@ -691,7 +741,7 @@ export function App() {
               {/* Borderless 3D Now & Next Focus Stage */}
               <NowNextDepthDeck
                 slots={deckSlots}
-                sectionCode={activeSection?.code ?? 'SECTION'}
+                sectionCode={activeSection ? terms.formatSection(activeSection.code) : terms.section.toUpperCase()}
                 currentTimeLabel={`${activeClock.date} · ${activeClock.time}`}
                 onSelectSlot={canBroadcast ? openBroadcastFromDeck : undefined}
                 onActionClick={canBroadcast ? openBroadcastFromDeck : undefined}
@@ -784,17 +834,124 @@ export function App() {
             />
           ) : null}
 
+          {activeTab === 'campus' ? (
+            isPrivilegedCampus ? (
+              <div style={{ display: 'grid', gap: '1.25rem' }}>
+                <div className="cui-campus-bar">
+                  <div>
+                    <p className="eyebrow">
+                      {user.role === 'admin' ? 'Campus Operations & Spaces' : 'Faculty Command & Spaces'}
+                    </p>
+                  </div>
+                  <div className="cui-campus-switch" role="tablist" aria-label="Campus workspace mode">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={campusModeView === 'command'}
+                      data-active={campusModeView === 'command'}
+                      className="cui-campus-switch-btn"
+                      onClick={() => setCampusModeView('command')}
+                    >
+                      {campusModeView === 'command' ? (
+                        <motion.span
+                          layoutId="campus-view-pill"
+                          className="cui-nav-tab-pill"
+                          transition={CAMPUS_VIEW_SPRING}
+                          aria-hidden
+                        />
+                      ) : null}
+                      <span className="cui-nav-tab-label">
+                        <Command size={14} aria-hidden />
+                        <span>Command Center</span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={campusModeView === 'spaces'}
+                      data-active={campusModeView === 'spaces'}
+                      className="cui-campus-switch-btn"
+                      onClick={() => setCampusModeView('spaces')}
+                    >
+                      {campusModeView === 'spaces' ? (
+                        <motion.span
+                          layoutId="campus-view-pill"
+                          className="cui-nav-tab-pill"
+                          transition={CAMPUS_VIEW_SPRING}
+                          aria-hidden
+                        />
+                      ) : null}
+                      <span className="cui-nav-tab-label">
+                        <MessagesSquare size={14} aria-hidden />
+                        <span>{terms.campusTab}</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {campusModeView === 'command' ? (
+                  <CampusCommandWorkspace
+                    user={user}
+                    sections={sections}
+                    activeDate={activeClock.date}
+                    refreshNonce={v2RefreshNonce}
+                    onActionRecorded={(action) => setUndoToast(action)}
+                    onSectionsChanged={loadSections}
+                    onMutated={() => {
+                      if (activeSectionId) void loadSectionData(activeSectionId);
+                      setV2RefreshNonce((n) => n + 1);
+                    }}
+                  />
+                ) : (
+                  <SectionSpacesPanel
+                    user={user}
+                    section={activeSection}
+                    activeDate={activeClock.date}
+                    refreshNonce={v2RefreshNonce}
+                    academicMode={user.academic_mode}
+                    onActionRecorded={(action) => setUndoToast(action)}
+                  />
+                )}
+              </div>
+            ) : (
+              <SectionSpacesPanel
+                user={user}
+                section={activeSection}
+                activeDate={activeClock.date}
+                refreshNonce={v2RefreshNonce}
+                academicMode={user.academic_mode}
+                onActionRecorded={(action) => setUndoToast(action)}
+              />
+            )
+          ) : null}
+
           {activeTab === 'settings' ? (
-            <AlarmsSettingsPanel
-              user={user}
-              alarms={alarms}
-              theme={theme}
-              onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              onPreferencesUpdated={(updatedUser) => setUser(updatedUser)}
-              onDismissAlarm={dismissAlarm}
-              onSnoozeAlarm={snoozeAlarm}
-              onOpenOnboarding={() => setOnboardOpen(true)}
-            />
+            <div style={{ display: 'grid', gap: '1.5rem' }}>
+              <AlarmsSettingsPanel
+                user={user}
+                alarms={alarms}
+                theme={theme}
+                onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                onPreferencesUpdated={(updatedUser) => setUser(updatedUser)}
+                onDismissAlarm={dismissAlarm}
+                onSnoozeAlarm={snoozeAlarm}
+                onOpenOnboarding={() => setOnboardOpen(true)}
+              />
+              <CultureSchoolControls
+                user={user}
+                calendarEvents={calendarEvents}
+                activeDate={activeClock.date}
+                manualMood={manualMood === 'off' ? 'auto' : manualMood}
+                onManualMoodChange={(m) => setManualMood(m)}
+                onUserUpdated={(updatedUser) => {
+                  setUser(updatedUser);
+                  if (updatedUser.preferences_json.enable_cultural_moods && manualMood === 'off') {
+                    setManualMood('auto');
+                  }
+                }}
+              />
+            </div>
           ) : null}
         </main>
       </div>
@@ -895,6 +1052,6 @@ export function App() {
       />
 
       <UndoToast action={undoToast} onUndo={handleUndo} onDismiss={() => setUndoToast(null)} />
-    </>
+    </AcademicModeProvider>
   );
 }

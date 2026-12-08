@@ -33,6 +33,11 @@ const NAMED_EVENTS = [
   'slot.updated',
   'slot.deleted',
   'audit.undone',
+  'attendance.marked',
+  'calendar.holiday_published',
+  'space.item_created',
+  'space.poll_voted',
+  'swap.accepted',
   'timetable.committed',
   // V0 server publishes this name; normalised to `timetable.committed` below.
   'timetable.draft_committed',

@@ -22,6 +22,7 @@ import {
   type FreeCushionGap,
 } from '@smart-timetable/shared';
 import { api } from '../../lib/api';
+import { useAcademicTerms } from '../culture-school';
 import {
   errorMessage,
   type CalendarEventDTO,
@@ -178,6 +179,7 @@ export function CalendarRoutinePanel({
   onCalendarMutated,
 }: CalendarRoutinePanelProps) {
   const reducedMotion = useReducedMotion() ?? false;
+  const terms = useAcademicTerms();
   const [view, setView] = useState<CalendarViewMode>('today');
   const [selectedDate, setSelectedDate] = useState<string>(activeDate);
   const [monthCursor, setMonthCursor] = useState<string>(activeDate.slice(0, 7));
@@ -389,9 +391,9 @@ export function CalendarRoutinePanel({
       <header className="cal-header">
         <div className="cal-title-block">
           <p className="eyebrow">
-            Calendar & Personal Routine {section ? `· ${section.code}` : ''}
+            {terms.routineTitle} {section ? `· ${terms.formatSection(section.code)}` : ''}
           </p>
-          <h2 className="cal-title">Multi-Calendar & Free-Time Cushion</h2>
+          <h2 className="cal-title">Multi-Calendar &amp; Free-Time Cushion</h2>
           <p className="cal-subtitle">
             Plan private study blocks into open cushions alongside section exams & campus holidays.
           </p>

@@ -14,6 +14,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
+import { useAcademicTerms } from '../culture-school';
 import {
   errorMessage,
   type AttendanceSessionWithRecordsDTO,
@@ -97,6 +98,7 @@ export function AttendancePanel({
   const osReduced = useReducedMotion() ?? false;
   const reduced = reducedMotion || osReduced;
   const isStaff = user.role === 'teacher' || user.role === 'admin';
+  const terms = useAcademicTerms();
 
   // Shared refresh counter for in-panel mutations
   const [localRefresh, setLocalRefresh] = useState(0);
@@ -482,14 +484,16 @@ export function AttendancePanel({
           <div className="att-header__subtitle">
             <span>
               {summary
-                ? `${summary.section_code} · Batch ${summary.lab_batch} · Target ${thresholdPct}%`
+                ? `${terms.formatSection(summary.section_code)}${terms.showLabBatches ? ` · ${terms.batchLabel} ${summary.lab_batch}` : ''} · Target ${thresholdPct}%`
                 : section
-                  ? `${section.code} · Batch ${user.lab_batch} · Target ${thresholdPct}%`
-                  : `Batch ${user.lab_batch}`}
+                  ? `${terms.formatSection(section.code)}${terms.showLabBatches ? ` · ${terms.batchLabel} ${user.lab_batch}` : ''} · Target ${thresholdPct}%`
+                  : terms.showLabBatches
+                    ? `${terms.batchLabel} ${user.lab_batch}`
+                    : terms.attendanceHint}
             </span>
             <span className="att-verified-note">
               <ShieldCheck size={14} />
-              Official Teacher-Verified Attendance
+              Official {terms.teacherLabel}-Verified Attendance
             </span>
           </div>
         </div>
@@ -579,7 +583,7 @@ export function AttendancePanel({
                 {overall.total_units === 0
                   ? 'No conducted sessions recorded yet for your section.'
                   : overall.meets_threshold
-                    ? `Safe buffer: you can miss up to ${overall.safe_bunks} weighted unit${
+                    ? `${terms.safeBunks}: you can miss up to ${overall.safe_bunks} weighted unit${
                         overall.safe_bunks === 1 ? '' : 's'
                       } and stay at or above ${thresholdPct}%.`
                     : `Recovery streak: attend the next ${overall.recovery_streak} weighted unit${

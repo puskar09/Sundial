@@ -4,6 +4,7 @@ import {
   CheckSquare,
   Clock,
   History,
+  LayoutGrid,
   LogOut,
   Moon,
   Settings,
@@ -12,15 +13,17 @@ import {
   UserRound,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ROLE_LABEL,
+  type AcademicMode,
   type AppTab,
   type LiveStreamStatus,
   type SectionDTO,
   type ThemeName,
   type UserDTO,
 } from '../../lib/types';
+import { getAcademicTerms, useAcademicTerms } from '../culture-school';
 
 export interface AppShellNavProps {
   activeTab: AppTab;
@@ -38,21 +41,8 @@ export interface AppShellNavProps {
   onLogout: () => void;
   canEdit: boolean;
   pendingCount?: number;
+  academicMode?: AcademicMode;
 }
-
-const DESKTOP_TABS: ReadonlyArray<{ id: AppTab; label: string; icon: typeof Clock }> = [
-  { id: 'timetable', label: 'Timetable', icon: Clock },
-  { id: 'attendance', label: 'Attendance', icon: CheckSquare },
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-  { id: 'settings', label: 'Settings', icon: Settings },
-];
-
-const MOBILE_TABS: ReadonlyArray<{ id: AppTab; label: string; icon: typeof Clock }> = [
-  { id: 'timetable', label: 'Schedule', icon: Clock },
-  { id: 'attendance', label: 'Attendance', icon: CheckSquare },
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-  { id: 'settings', label: 'Settings', icon: Settings },
-];
 
 const TAB_SPRING = { type: 'spring' as const, stiffness: 460, damping: 36, mass: 0.9 };
 
@@ -79,9 +69,12 @@ export function AppShellNav({
   onLogout,
   canEdit,
   pendingCount = 0,
+  academicMode,
 }: AppShellNavProps) {
   const [accountOpen, setAccountOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const contextTerms = useAcademicTerms();
+  const terms = academicMode ? getAcademicTerms(academicMode) : contextTerms;
 
   useEffect(() => {
     if (!accountOpen) return undefined;
@@ -101,6 +94,47 @@ export function AppShellNav({
     };
   }, [accountOpen]);
 
+  const desktopTabs = useMemo<ReadonlyArray<{ id: AppTab; label: string; icon: typeof Clock }>>(() => {
+    const campusLabel =
+      user.role === 'admin'
+        ? 'Campus'
+        : user.role === 'teacher'
+          ? 'Command'
+          : terms.campusTab;
+    return [
+      { id: 'timetable', label: terms.scheduleTab, icon: Clock },
+      { id: 'attendance', label: 'Attendance', icon: CheckSquare },
+      { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+      { id: 'campus', label: campusLabel, icon: LayoutGrid },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ];
+  }, [user.role, terms.scheduleTab, terms.campusTab]);
+
+  const mobileTabs = useMemo<ReadonlyArray<{ id: AppTab; label: string; icon: typeof Clock }>>(() => {
+    const campusMobileLabel =
+      user.role === 'admin'
+        ? 'Campus'
+        : user.role === 'teacher'
+          ? 'Command'
+          : terms.mode === 'school'
+            ? 'Class'
+            : 'Spaces';
+    return [
+      { id: 'timetable', label: terms.mobileScheduleTab, icon: Clock },
+      { id: 'attendance', label: 'Attendance', icon: CheckSquare },
+      { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+      { id: 'campus', label: campusMobileLabel, icon: LayoutGrid },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ];
+  }, [user.role, terms.mobileScheduleTab, terms.mode]);
+
+  const roleBadgeLabel =
+    user.role === 'cr'
+      ? terms.crLabel
+      : user.role === 'teacher'
+        ? terms.teacherLabel
+        : ROLE_LABEL[user.role];
+
   const showOnboardingBtn = user.role === 'student' || user.role === 'cr';
 
   return (
@@ -114,7 +148,7 @@ export function AppShellNav({
                 ST
               </span>
               <label className="sr-only" htmlFor="desktop-section-select">
-                Active section
+                Active {terms.section.toLowerCase()}
               </label>
               <select
                 id="desktop-section-select"
@@ -124,7 +158,7 @@ export function AppShellNav({
               >
                 {sections.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.code}
+                    {terms.formatSection(s.code)}
                   </option>
                 ))}
               </select>
@@ -142,7 +176,7 @@ export function AppShellNav({
             </div>
 
             <div className="cui-nav-track" role="tablist" aria-label="Modules">
-              {DESKTOP_TABS.map((t) => {
+              {desktopTabs.map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
                 return (
@@ -178,8 +212,8 @@ export function AppShellNav({
                   type="button"
                   className="btn btn-sm btn-icon"
                   onClick={onOpenOnboarding}
-                  aria-label="Section and roll number"
-                  title={`${user.name} · Section & Roll`}
+                  aria-label={`${terms.section} and roll number`}
+                  title={`${user.name} · ${terms.section} & Roll`}
                 >
                   <SlidersHorizontal size={14} />
                 </button>
@@ -237,7 +271,7 @@ export function AppShellNav({
       <header className="cui-mobile-top">
         <div className="cui-mobile-top-left">
           <label className="sr-only" htmlFor="mobile-section-select">
-            Active section
+            Active {terms.section.toLowerCase()}
           </label>
           <select
             id="mobile-section-select"
@@ -247,7 +281,7 @@ export function AppShellNav({
           >
             {sections.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.code}
+                {terms.formatSection(s.code)}
               </option>
             ))}
           </select>
@@ -283,7 +317,7 @@ export function AppShellNav({
               <div style={{ display: 'grid', gap: '0.2rem', paddingBottom: '0.5rem', borderBottom: '1px solid var(--glass-border)' }}>
                 <span style={{ fontWeight: 650, fontSize: '0.9rem' }}>{user.name}</span>
                 <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                  <span className="badge">{ROLE_LABEL[user.role]}</span>
+                  <span className="badge">{roleBadgeLabel}</span>
                   {user.roll_number ? <span className="badge mono">{user.roll_number}</span> : null}
                 </div>
               </div>
@@ -300,7 +334,7 @@ export function AppShellNav({
                   }}
                 >
                   <SlidersHorizontal size={14} aria-hidden />
-                  Section & Roll
+                  {terms.section} &amp; Roll
                 </button>
               ) : null}
 
@@ -356,7 +390,7 @@ export function AppShellNav({
 
       {/* Mobile Floating Glass Bottom Tab Dock (< 768px) */}
       <nav className="cui-mobile-dock" aria-label="Mobile modules">
-        {MOBILE_TABS.map((t) => {
+        {mobileTabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
@@ -377,7 +411,7 @@ export function AppShellNav({
                 />
               ) : null}
               <span className="cui-dock-label">
-                <Icon size={17} aria-hidden />
+                <Icon size={16} aria-hidden />
                 <span>{t.label}</span>
               </span>
             </button>

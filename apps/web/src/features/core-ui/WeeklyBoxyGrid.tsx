@@ -1,6 +1,7 @@
 import { BarChart2, CalendarRange, Pencil, Radio, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
+import { useAcademicTerms } from '../culture-school';
 import { TiltedSubjectCard } from '../motion-3d';
 import {
   WEEK_DAYS,
@@ -63,6 +64,8 @@ export function WeeklyBoxyGrid({
 }: WeeklyBoxyGridProps) {
   const canBroadcast = actorRole === 'cr' || actorRole === 'teacher' || actorRole === 'admin';
   const canMutateSlot = actorRole === 'teacher' || actorRole === 'admin';
+  const terms = useAcademicTerms();
+  const effectiveBatchFilter = terms.showLabBatches ? labBatch : 'ALL';
   const slotById = useMemo(() => new Map(slots.map((s) => [s.id, s])), [slots]);
 
   const [isMobile, setIsMobile] = useState<boolean>(() =>
@@ -95,12 +98,12 @@ export function WeeklyBoxyGrid({
           subjects,
           overrides,
           teacherNames,
-          labBatch,
+          labBatch: effectiveBatchFilter,
           now,
         });
         return { ...d, date, isToday: date === now.date, items };
       }),
-    [sectionId, slots, subjects, overrides, teacherNames, labBatch, now],
+    [sectionId, slots, subjects, overrides, teacherNames, effectiveBatchFilter, now],
   );
 
   const visibleColumns = useMemo(() => {
@@ -124,25 +127,29 @@ export function WeeklyBoxyGrid({
         }}
       >
         <div>
-          <p className="eyebrow">Mon – Sat Schedule</p>
-          <h2 style={{ fontSize: '1.3rem', marginTop: '0.15rem' }}>Weekly Timetable</h2>
+          <p className="eyebrow">Mon – Sat {terms.scheduleTab}</p>
+          <h2 style={{ fontSize: '1.3rem', marginTop: '0.15rem' }}>Weekly {terms.scheduleTab}</h2>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-          <span className="eyebrow" style={{ marginRight: '0.15rem' }}>
-            Batch
-          </span>
-          {['ALL', ...availableBatches].map((b) => (
-            <button
-              key={b}
-              type="button"
-              aria-pressed={labBatch === b}
-              className={`btn btn-sm mono ${labBatch === b ? 'btn-primary' : ''}`}
-              onClick={() => onChangeBatch(b)}
-            >
-              {b === 'ALL' ? 'ALL' : b}
-            </button>
-          ))}
+          {terms.showLabBatches ? (
+            <>
+              <span className="eyebrow" style={{ marginRight: '0.15rem' }}>
+                {terms.batchLabel}
+              </span>
+              {['ALL', ...availableBatches].map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  aria-pressed={labBatch === b}
+                  className={`btn btn-sm mono ${labBatch === b ? 'btn-primary' : ''}`}
+                  onClick={() => onChangeBatch(b)}
+                >
+                  {b === 'ALL' ? 'ALL' : b}
+                </button>
+              ))}
+            </>
+          ) : null}
 
           <button
             type="button"
