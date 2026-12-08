@@ -64,19 +64,18 @@ export function OnboardingModal({ isOpen, onClose, user, sections, onSaved }: On
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="onboard-title">
         <form
           onSubmit={submit}
-          className="card"
+          className="glass-panel-elevated"
           style={{
-            width: 'min(28rem, 100%)',
-            padding: '1.35rem',
-            boxShadow: 'var(--shadow-lifted)',
+            width: 'min(29rem, 100%)',
+            padding: '1.5rem',
             display: 'grid',
-            gap: '1rem',
+            gap: '1.1rem',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem' }}>
             <div>
               <p className="eyebrow">Section & Batch</p>
-              <h2 id="onboard-title" style={{ fontSize: '1.2rem', marginTop: '0.2rem' }}>
+              <h2 id="onboard-title" style={{ fontSize: '1.25rem', marginTop: '0.2rem' }}>
                 Join your section roster
               </h2>
             </div>
@@ -106,7 +105,7 @@ export function OnboardingModal({ isOpen, onClose, user, sections, onSaved }: On
 
           <div>
             <span className="label">Lab Batch</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }} role="group" aria-label="Lab Batch">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }} role="group" aria-label="Lab Batch">
               {batches.map((b) => (
                 <button
                   key={b}
@@ -140,7 +139,7 @@ export function OnboardingModal({ isOpen, onClose, user, sections, onSaved }: On
             </p>
           ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '0.25rem' }}>
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>

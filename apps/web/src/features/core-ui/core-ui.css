@@ -1,0 +1,387 @@
+/* =============================================================================
+   core-ui — Spatial Frosted Glass Navigation, Collapsible Demo Pill & Airy Grid
+   ============================================================================= */
+
+/* --- Desktop Floating Glass Top Pill Nav (>= 768px) ---------------------- */
+.cui-desktop-nav-wrap {
+  position: sticky;
+  top: 14px;
+  z-index: 40;
+  padding-top: 16px;
+  pointer-events: none;
+}
+.cui-desktop-nav {
+  pointer-events: auto;
+  height: 58px;
+  padding: 0 12px 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--glass-bg-elevated);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-floating);
+}
+.cui-nav-left,
+.cui-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cui-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--ink-on-brand);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.cui-section-select {
+  appearance: none;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-sunk);
+  color: var(--ink);
+  border-radius: var(--radius-pill);
+  height: 34px;
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.cui-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-sunk);
+  border: 1px solid var(--glass-border);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.cui-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  flex-shrink: 0;
+}
+.cui-live-dot[data-status='live'] {
+  background: var(--live);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--live) 24%, transparent);
+}
+.cui-live-dot[data-status='connecting'],
+.cui-live-dot[data-status='reconnecting'] {
+  background: var(--shifted);
+}
+
+.cui-nav-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-sunk);
+  border: 1px solid var(--glass-border);
+}
+.cui-nav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition-property: color;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+.cui-nav-tab:hover { color: var(--ink); }
+.cui-nav-tab[data-active='true'] { color: var(--ink-on-brand); }
+.cui-nav-tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  box-shadow: 0 2px 8px -2px color-mix(in oklch, var(--brand) 48%, transparent);
+  z-index: 0;
+}
+.cui-nav-tab-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --- Mobile Slim Top Bar & Floating Glass Bottom Dock (< 768px) -------- */
+.cui-mobile-top {
+  display: none;
+}
+.cui-mobile-dock {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .cui-desktop-nav-wrap {
+    display: none;
+  }
+  .cui-mobile-top {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--glass-bg-elevated);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .cui-mobile-top-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .cui-mobile-top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+  .cui-mobile-popover {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: min(260px, calc(100vw - 32px));
+    padding: 12px;
+    display: grid;
+    gap: 8px;
+    z-index: 55;
+  }
+  .cui-mobile-dock {
+    position: fixed;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 16px;
+    right: 16px;
+    z-index: 45;
+    height: 62px;
+    padding: 5px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    background: var(--glass-bg-elevated);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-floating);
+  }
+  .cui-dock-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    min-height: 44px;
+  }
+  .cui-dock-tab[data-active='true'] {
+    color: var(--ink-on-brand);
+  }
+  .cui-dock-label {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+}
+
+/* --- Collapsible Floating Corner Demo Pill ------------------------------- */
+.cui-demo-anchor {
+  position: fixed;
+  bottom: 20px;
+  right: 24px;
+  z-index: 46;
+}
+@media (max-width: 767px) {
+  .cui-demo-anchor {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    right: 16px;
+  }
+}
+.cui-demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-elevated);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-floating);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition-property: transform, border-color, background-color;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+.cui-demo-pill:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.cui-demo-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  padding: 14px;
+  border-radius: var(--radius-card);
+  display: grid;
+  gap: 12px;
+}
+
+/* --- Airy Weekly Schedule Grid & Mobile Day Strip ------------------------ */
+.cui-week-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+@media (min-width: 1080px) {
+  .cui-week-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.cui-day-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.cui-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-slot);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-ambient);
+}
+.cui-day-head[data-today='true'] {
+  background: color-mix(in oklch, var(--brand-soft) 72%, var(--glass-bg));
+  border-color: color-mix(in oklch, var(--brand) 36%, var(--glass-border));
+}
+.cui-day-slots {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.cui-day-free {
+  padding: 14px 10px;
+  border-radius: var(--radius-slot);
+  background: var(--glass-bg-sunk);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.cui-mobile-day-strip {
+  display: none;
+}
+.cui-week-toggle {
+  display: none;
+}
+@media (max-width: 767px) {
+  .cui-mobile-day-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-bg-sunk);
+    border: 1px solid var(--glass-border);
+    margin-bottom: 12px;
+  }
+  .cui-day-pill-btn {
+    position: relative;
+    min-height: 40px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 0.78rem;
+    font-weight: 650;
+  }
+  .cui-day-pill-btn[data-active='true'] {
+    color: var(--ink-on-brand);
+  }
+  .cui-week-toggle {
+    display: inline-flex;
+  }
+  .cui-week-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+/* --- Undo Toast placement above mobile dock ------------------------------ */
+.cui-undo-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 24px;
+  z-index: 80;
+  padding: 0.7rem 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(26rem, calc(100vw - 2rem));
+}
+@media (max-width: 767px) {
+  .cui-undo-toast {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    left: 16px;
+    right: 16px;
+    max-width: none;
+  }
+}

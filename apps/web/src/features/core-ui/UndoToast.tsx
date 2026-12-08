@@ -1,4 +1,5 @@
 import { Undo2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { UndoableAction } from '../../lib/types';
 
@@ -20,52 +21,46 @@ export function UndoToast({ action, onUndo, onDismiss }: UndoToastProps) {
     return () => window.clearTimeout(id);
   }, [action, onDismiss]);
 
-  if (!action) return null;
-
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="card"
-      style={{
-        position: 'fixed',
-        bottom: '1.25rem',
-        right: '1.25rem',
-        zIndex: 80,
-        padding: '0.65rem 0.85rem',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.75rem',
-        boxShadow: 'var(--shadow-lifted)',
-        borderColor: 'var(--line-strong)',
-        maxWidth: 'min(26rem, calc(100vw - 2rem))',
-      }}
-    >
-      <span style={{ fontSize: '0.86rem', fontWeight: 550 }}>{action.label}</span>
-      <button
-        type="button"
-        disabled={busy}
-        className="btn btn-sm btn-primary"
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await onUndo(action.actionId);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <Undo2 size={13} aria-hidden />
-        {busy ? 'Undoing…' : 'Undo'}
-      </button>
-      <button
-        type="button"
-        className="btn btn-quiet btn-icon btn-sm"
-        onClick={onDismiss}
-        aria-label="Dismiss"
-      >
-        <X size={14} />
-      </button>
-    </div>
+    <AnimatePresence>
+      {action ? (
+        <motion.div
+          key={action.actionId}
+          role="status"
+          aria-live="polite"
+          initial={{ opacity: 0, y: 12, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.96 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          className="glass-panel-elevated cui-undo-toast"
+        >
+          <span style={{ fontSize: '0.86rem', fontWeight: 550, flex: 1 }}>{action.label}</span>
+          <button
+            type="button"
+            disabled={busy}
+            className="btn btn-sm btn-primary"
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onUndo(action.actionId);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Undo2 size={13} aria-hidden />
+            {busy ? 'Undoing…' : 'Undo'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-quiet btn-icon btn-sm"
+            onClick={onDismiss}
+            aria-label="Dismiss"
+          >
+            <X size={14} />
+          </button>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }

@@ -1,0 +1,698 @@
+/* =============================================================================
+   Alarms & Studio Settings — Spatial Frosted Glass UI
+   Warm Ivory Light / Deep Warm Obsidian Dark, zero box soup, WCAG AA >= 4.5:1.
+   ============================================================================= */
+
+.ap-scope {
+  --ap-glass: var(--glass-bg, oklch(0.992 0.006 85 / 0.72));
+  --ap-glass-elevated: var(--glass-bg-elevated, oklch(0.995 0.005 85 / 0.86));
+  --ap-glass-sunk: var(--glass-bg-sunk, oklch(0.935 0.012 80 / 0.58));
+  --ap-border: var(--glass-border, oklch(0.76 0.018 75 / 0.34));
+  --ap-rim: var(--glass-rim, oklch(1 0 0 / 0.78));
+  --ap-blur: var(--glass-blur, blur(16px) saturate(165%));
+  --ap-shadow: var(
+    --shadow-ambient,
+    0 1px 0 var(--ap-rim) inset,
+    0 10px 30px -12px oklch(0.32 0.03 65 / 0.14),
+    0 2px 6px -2px oklch(0.32 0.03 65 / 0.08)
+  );
+  --ap-shadow-float: var(
+    --shadow-floating,
+    0 1px 0 var(--ap-rim) inset,
+    0 20px 48px -16px oklch(0.28 0.03 60 / 0.22),
+    0 4px 12px -4px oklch(0.28 0.03 60 / 0.1)
+  );
+  --ap-radius-shell: var(--radius-shell, 22px);
+  --ap-radius-card: var(--radius-card, 18px);
+  --ap-radius-pill: var(--radius-pill, 999px);
+  --ap-divider: oklch(0.72 0.016 75 / 0.22);
+  --ap-row-hover: oklch(0.95 0.012 82 / 0.45);
+  --ap-holiday-bg: oklch(0.92 0.032 245);
+  --ap-holiday-ink: oklch(0.33 0.075 245);
+  --ap-armed-bg: oklch(0.92 0.045 62);
+  --ap-armed-ink: oklch(0.34 0.095 48);
+
+  display: grid;
+  gap: 1.75rem;
+  width: 100%;
+  max-width: 100%;
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .ap-scope {
+  --ap-glass: var(--glass-bg, oklch(0.235 0.014 62 / 0.62));
+  --ap-glass-elevated: var(--glass-bg-elevated, oklch(0.265 0.015 62 / 0.8));
+  --ap-glass-sunk: var(--glass-bg-sunk, oklch(0.145 0.01 60 / 0.62));
+  --ap-border: var(--glass-border, oklch(0.88 0.015 80 / 0.14));
+  --ap-rim: var(--glass-rim, oklch(1 0 0 / 0.12));
+  --ap-blur: var(--glass-blur, blur(18px) saturate(155%));
+  --ap-shadow: var(
+    --shadow-ambient,
+    0 1px 0 var(--ap-rim) inset,
+    0 14px 36px -14px oklch(0.05 0.01 60 / 0.62),
+    0 2px 8px -2px oklch(0.05 0.01 60 / 0.45)
+  );
+  --ap-shadow-float: var(
+    --shadow-floating,
+    0 1px 0 var(--ap-rim) inset,
+    0 24px 56px -18px oklch(0.04 0.01 60 / 0.78),
+    0 6px 16px -4px oklch(0.04 0.01 60 / 0.52)
+  );
+  --ap-divider: oklch(0.85 0.015 80 / 0.1);
+  --ap-row-hover: oklch(0.3 0.016 62 / 0.45);
+  --ap-holiday-bg: oklch(0.3 0.05 245);
+  --ap-holiday-ink: oklch(0.88 0.06 245);
+  --ap-armed-bg: oklch(0.32 0.055 58);
+  --ap-armed-ink: oklch(0.9 0.095 65);
+}
+
+/* --- Glass surface primitives ---------------------------------------------- */
+.ap-glass-panel {
+  background: var(--ap-glass);
+  -webkit-backdrop-filter: var(--ap-blur);
+  backdrop-filter: var(--ap-blur);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-shell);
+  box-shadow: var(--ap-shadow);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .ap-glass-panel,
+  .ap-banner-card,
+  .ap-muted-pill {
+    background: var(--surface);
+  }
+}
+
+/* --- Top Header Strip ------------------------------------------------------ */
+.ap-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding: 1.35rem 1.5rem;
+}
+
+.ap-header-identity {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.ap-header-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.ap-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.ap-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ap-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.35rem;
+  padding: 0 0.95rem;
+  border-radius: var(--ap-radius-pill);
+  border: 1px solid var(--ap-border);
+  background: var(--ap-glass-sunk);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition-property: background-color, border-color, transform, box-shadow;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.ap-pill-btn:hover:not(:disabled) {
+  background: var(--ap-glass-elevated);
+  border-color: var(--line-strong);
+}
+
+.ap-pill-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.ap-pill-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ap-pill-btn--primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--ink-on-brand);
+}
+
+.ap-pill-btn--primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+}
+
+/* --- Two-column responsive stage on wide desktop --------------------------- */
+.ap-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .ap-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.35rem;
+  }
+}
+
+.ap-section {
+  padding: 1.35rem 1.5rem;
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.ap-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+
+.ap-section-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.ap-section-sub {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  margin-top: 0.2rem;
+}
+
+/* --- Smart Alarm Schedule List (zero nested boxes) ------------------------- */
+.ap-alarm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.ap-alarm-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem 1rem;
+  padding: 0.9rem 0.65rem;
+  border-radius: 14px;
+  border-bottom: 1px solid var(--ap-divider);
+  transition-property: background-color;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.ap-alarm-row:last-child {
+  border-bottom: 0;
+}
+
+.ap-alarm-row:hover {
+  background: var(--ap-row-hover);
+}
+
+.ap-alarm-row--ringing {
+  background: color-mix(in oklch, var(--brand-soft) 70%, transparent);
+}
+
+.ap-alarm-time-col {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 4.5rem;
+  justify-items: start;
+}
+
+.ap-alarm-clock {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.ap-alarm-row--muted .ap-alarm-clock,
+.ap-alarm-row--paused .ap-alarm-clock,
+.ap-alarm-row--dismissed .ap-alarm-clock {
+  color: var(--ink-muted);
+}
+
+.ap-alarm-row--muted .ap-alarm-clock {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.ap-alarm-class-time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.ap-alarm-body {
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.ap-alarm-subject-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.55rem;
+}
+
+.ap-alarm-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--accent, var(--brand));
+  flex-shrink: 0;
+}
+
+.ap-alarm-subject {
+  font-weight: 650;
+  font-size: 0.94rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ap-alarm-code {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.ap-alarm-reason {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+}
+
+.ap-alarm-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.ap-alarm-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+@media (max-width: 560px) {
+  .ap-header,
+  .ap-section {
+    padding: 1.1rem;
+  }
+
+  .ap-alarm-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ap-alarm-right {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* --- 7-State Alarm Badges (WCAG AA >= 4.5:1) ------------------------------- */
+.ap-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.18rem 0.58rem;
+  border-radius: var(--ap-radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ap-state-badge--Scheduled {
+  background: var(--ap-glass-sunk);
+  color: var(--ink);
+}
+
+.ap-state-badge--Shifted {
+  background: var(--shifted-soft);
+  color: var(--shifted-ink);
+}
+
+.ap-state-badge--Armed {
+  background: var(--ap-armed-bg);
+  color: var(--ap-armed-ink);
+}
+
+.ap-state-badge--AutoMuted {
+  background: var(--cancelled-soft);
+  color: var(--cancelled-ink);
+}
+
+.ap-state-badge--HolidayPaused {
+  background: var(--ap-holiday-bg);
+  color: var(--ap-holiday-ink);
+}
+
+.ap-state-badge--Ringing {
+  background: var(--brand);
+  color: var(--ink-on-brand);
+}
+
+.ap-state-badge--Dismissed {
+  background: var(--ap-glass-sunk);
+  color: var(--ink-muted);
+}
+
+/* --- Studio & Accessibility Toggles ---------------------------------------- */
+.ap-settings-list {
+  display: grid;
+}
+
+.ap-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 0.25rem;
+  border-bottom: 1px solid var(--ap-divider);
+}
+
+.ap-setting-row:last-child {
+  border-bottom: 0;
+}
+
+.ap-setting-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.ap-setting-info {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.ap-setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 620;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.ap-setting-desc {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.ap-setting-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+/* Tactile Glass Switch */
+.ap-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 3rem;
+  height: 1.7rem;
+  padding: 0.18rem;
+  border-radius: var(--ap-radius-pill);
+  border: 1px solid var(--ap-border);
+  background: var(--ap-glass-sunk);
+  flex-shrink: 0;
+  transition-property: background-color, border-color;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+}
+
+.ap-switch[aria-checked='true'] {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.ap-switch-thumb {
+  width: 1.28rem;
+  height: 1.28rem;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px oklch(0.15 0.02 60 / 0.28);
+  transform: translateX(0);
+  transition-property: transform;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+}
+
+.ap-switch[aria-checked='true'] .ap-switch-thumb {
+  transform: translateX(1.28rem);
+  background: var(--ink-on-brand);
+}
+
+/* Lead minutes segmented pills */
+.ap-lead-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: var(--ap-radius-pill);
+  background: var(--ap-glass-sunk);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.ap-lead-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0 0.78rem;
+  border: 0;
+  border-radius: var(--ap-radius-pill);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  z-index: 1;
+  transition-property: color;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.ap-lead-btn[aria-pressed='true'] {
+  color: var(--ink-on-brand);
+}
+
+.ap-lead-pill-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ap-radius-pill);
+  background: var(--brand);
+  z-index: -1;
+}
+
+.ap-error-note {
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  background: var(--cancelled-soft);
+  color: var(--cancelled-ink);
+  font-size: 0.82rem;
+  font-weight: 550;
+}
+
+.ap-empty-note {
+  padding: 1.5rem 0.75rem;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+}
+
+/* --- Floating Active Alarm Banner & AutoMuted Pill ------------------------- */
+.ap-floating-stack {
+  position: fixed;
+  top: 5.15rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  width: min(35rem, calc(100vw - 1.5rem));
+  display: grid;
+  gap: 0.55rem;
+  pointer-events: none;
+}
+
+.ap-floating-stack > * {
+  pointer-events: auto;
+}
+
+.ap-banner-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem 1.15rem;
+  background: var(--ap-glass-elevated);
+  -webkit-backdrop-filter: var(--ap-blur);
+  backdrop-filter: var(--ap-blur);
+  border: 1px solid color-mix(in oklch, var(--brand) 48%, var(--ap-border));
+  border-radius: var(--ap-radius-card);
+  box-shadow: var(--ap-shadow-float);
+}
+
+.ap-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+  flex: 1 1 13rem;
+}
+
+.ap-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--ink-on-brand);
+  flex-shrink: 0;
+  animation: ap-bell-pulse 1.8s var(--ease-in-out) infinite;
+}
+
+@keyframes ap-bell-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+.ap-banner-text {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.ap-banner-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ap-banner-sub {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.ap-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.ap-muted-pill {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  max-width: 100%;
+  padding: 0.42rem 0.55rem 0.42rem 0.85rem;
+  background: var(--ap-glass-elevated);
+  -webkit-backdrop-filter: var(--ap-blur);
+  backdrop-filter: var(--ap-blur);
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-pill);
+  box-shadow: var(--ap-shadow);
+  font-size: 0.82rem;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.ap-muted-pill-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background: var(--cancelled);
+  flex-shrink: 0;
+}
+
+.ap-muted-pill-close {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  transition-property: background-color, color;
+  transition-duration: var(--dur-fast);
+}
+
+.ap-muted-pill-close:hover {
+  background: var(--ap-glass-sunk);
+  color: var(--ink);
+}
+
+@media (max-width: 767px) {
+  .ap-floating-stack {
+    top: 4.55rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-banner-icon {
+    animation: none;
+  }
+}
+
+html[data-reduced-motion='true'] .ap-banner-icon {
+  animation: none;
+}

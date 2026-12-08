@@ -8,12 +8,16 @@
 import type {
   CheckConflictsRequestSchema,
   CommitDraftRequestSchema,
+  CreateAttendanceSessionRequestSchema,
+  CreateCalendarEventRequestSchema,
   CreateOverrideRequestSchema,
   CreateSectionRequestSchema,
   CreateSlotRequestSchema,
   CreateSubjectRequestSchema,
   DraftSlotDTO,
   SectionLiveStatusDTO,
+  UpdateAttendanceSessionRequestSchema,
+  UpdateCalendarEventRequestSchema,
   UpdateMyPreferencesRequestSchema,
   UpdateSectionRequestSchema,
   UpdateSlotRequestSchema,
@@ -21,9 +25,15 @@ import type {
 } from '@smart-timetable/shared';
 import type { z } from 'zod';
 import type {
+  AttendanceSessionDTO,
+  AttendanceSessionWithRecordsDTO,
+  CalendarEventDTO,
   MutationAuditLogDTO,
+  RoutineCushionApiResponse,
   SectionDTO,
+  SectionRosterResponse,
   SlotOverrideDTO,
+  StudentAttendanceSummaryResponse,
   SubjectDTO,
   TimetableSlotDTO,
   UserDTO,
@@ -195,6 +205,8 @@ export const api = {
   listSections: () => request<{ sections: SectionDTO[] }>('/sections'),
   sectionStatus: (id: string) =>
     request<{ status: SectionLiveStatusDTO }>(`/sections/${encodeURIComponent(id)}/status`),
+  sectionRoster: (id: string) =>
+    request<SectionRosterResponse>(`/sections/${encodeURIComponent(id)}/roster`),
   createSection: (body: Input<typeof CreateSectionRequestSchema>) =>
     request<{ section: SectionDTO } & MutationAck>('/sections', { method: 'POST', body }),
   updateSection: (id: string, body: Input<typeof UpdateSectionRequestSchema>) =>
@@ -258,6 +270,62 @@ export const api = {
       '/realtime/ticket',
       { method: 'POST', body: { section_id: sectionId } },
     ),
+
+  // Attendance (V2 Official Roll-Call + Student Summary)
+  listAttendanceSessions: (query?: { section_id?: string; subject_id?: string; session_date?: string }) =>
+    request<{ sessions: AttendanceSessionWithRecordsDTO[] }>('/attendance/sessions', { query }),
+  createAttendanceSession: (body: Input<typeof CreateAttendanceSessionRequestSchema>) =>
+    request<{ session: AttendanceSessionDTO; records_saved: number } & MutationAck>(
+      '/attendance/sessions',
+      { method: 'POST', body },
+    ),
+  updateAttendanceSession: (id: string, body: Input<typeof UpdateAttendanceSessionRequestSchema>) =>
+    request<{ session: AttendanceSessionDTO } & MutationAck>(
+      `/attendance/sessions/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body },
+    ),
+  deleteAttendanceSession: (id: string) =>
+    request<{ deleted: boolean; session_id: string } & MutationAck>(
+      `/attendance/sessions/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+  studentAttendanceSummary: (
+    studentId: string,
+    query?: { whatIfAttend?: number; whatIfMiss?: number },
+  ) =>
+    request<StudentAttendanceSummaryResponse>(
+      `/attendance/student/${encodeURIComponent(studentId)}/summary`,
+      { query },
+    ),
+  sectionAttendanceAggregate: (sectionId: string) =>
+    request<{
+      section_id: string;
+      section_code: string;
+      conducted_sessions: number;
+      total_subjects: number;
+      aggregate_percentage: number;
+    }>(`/attendance/section/${encodeURIComponent(sectionId)}/aggregate`),
+
+  // Calendar & Shovel-style Free-Time Cushion + Alarms (V2)
+  listCalendarEvents: (query?: { section_id?: string; scope?: 'campus_global' | 'section' | 'personal' }) =>
+    request<{ events: CalendarEventDTO[] }>('/calendar/events', { query }),
+  createCalendarEvent: (body: Input<typeof CreateCalendarEventRequestSchema>) =>
+    request<{ event: CalendarEventDTO } & MutationAck>('/calendar/events', {
+      method: 'POST',
+      body,
+    }),
+  updateCalendarEvent: (id: string, body: Input<typeof UpdateCalendarEventRequestSchema>) =>
+    request<{ event: CalendarEventDTO } & MutationAck>(
+      `/calendar/events/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body },
+    ),
+  deleteCalendarEvent: (id: string) =>
+    request<{ deleted: boolean; event_id: string } & MutationAck>(
+      `/calendar/events/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+  routineCushion: (query?: { date?: string; section_id?: string }) =>
+    request<RoutineCushionApiResponse>('/routine/cushion', { query }),
 
   // Audit / universal undo
   recentAudit: (limit = 50) => request<{ actions: MutationAuditLogDTO[] }>('/audit/recent', { query: { limit } }),

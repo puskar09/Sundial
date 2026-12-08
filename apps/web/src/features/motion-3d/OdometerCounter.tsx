@@ -1,6 +1,6 @@
 import NumberFlow from '@number-flow/react';
-import { useReducedMotion } from 'motion/react';
 import type { CSSProperties } from 'react';
+import { useEffectiveReducedMotion } from './springs';
 import './motion-3d.css';
 
 export interface OdometerCounterProps {
@@ -19,7 +19,7 @@ const FORMAT = { maximumFractionDigits: 0, useGrouping: false } as const;
  * tabular, so the surrounding layout never jitters while digits roll.
  */
 export function OdometerCounter({ value, prefix = '', suffix = '', label, className }: OdometerCounterProps) {
-  const reduced = useReducedMotion() ?? false;
+  const reduced = useEffectiveReducedMotion();
   const safe = Number.isFinite(value) ? Math.round(value) : 0;
   const digits = Math.max(3, String(Math.abs(safe)).length);
   const reserved = digits + (safe < 0 ? 1 : 0) + prefix.length + suffix.length;

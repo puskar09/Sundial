@@ -1,14 +1,16 @@
+import { DEFAULT_USER_PREFERENCES } from '@smart-timetable/shared';
+import { CalendarPlus, History, Plus, Radio, SlidersHorizontal } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarPlus,
-  History,
-  LogOut,
-  Moon,
-  SlidersHorizontal,
-  Sun,
-  UserCog,
-} from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+  ActiveAlarmBanner,
+  AlarmsSettingsPanel,
+  playStudioChime,
+  useSmartAlarms,
+} from './features/alarms-pwa';
+import { AttendancePanel } from './features/attendance';
+import { CalendarRoutinePanel } from './features/calendar-routine';
 import {
+  AppShellNav,
   CrudUndoDrawer,
   DemoTimeTravelBar,
   OnboardingModal,
@@ -30,6 +32,7 @@ import {
   useSectionLiveStream,
   type BroadcastSlotTarget,
 } from './features/realtime-ocr';
+import { SolarSkyHorizon3D } from './features/viz-3d';
 import {
   API_BASE_URL,
   api,
@@ -38,14 +41,17 @@ import {
   setUnauthorizedHandler,
 } from './lib/api';
 import {
-  ROLE_LABEL,
   buildSimulatedClock,
   demoDate,
   errorMessage,
   toDateString,
+  type AppTab,
+  type CalendarEventDTO,
   type SectionDTO,
   type SimulatedClock,
   type SlotOverrideDTO,
+  type StudentAttendanceSummaryResponse,
+  type StudentSubjectAttendanceItem,
   type SubjectDTO,
   type ThemeName,
   type TimetableSlotDTO,
@@ -53,6 +59,8 @@ import {
   type UserDTO,
   type UserRole,
 } from './lib/types';
+
+const LazyAttendanceOrbital3D = lazy(() => import('./features/viz-3d/AttendanceOrbital3D'));
 
 const TOKEN_KEY = 'st.token';
 const THEME_KEY = 'st.theme';
@@ -81,6 +89,7 @@ export function App() {
   const [booting, setBooting] = useState(true);
   const [serverDemoMode, setServerDemoMode] = useState(true);
   const [presentationOn, setPresentationOn] = useState(false);
+  const [activeTab, setActiveTab] = useState<AppTab>('timetable');
 
   const [token, setToken] = useState<string | null>(() => {
     try {
@@ -101,6 +110,9 @@ export function App() {
   const [slots, setSlots] = useState<TimetableSlotDTO[]>([]);
   const [overrides, setOverrides] = useState<SlotOverrideDTO[]>([]);
   const [teachers, setTeachers] = useState<UserDTO[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventDTO[]>([]);
+  const [studentAttendance, setStudentAttendance] = useState<StudentAttendanceSummaryResponse | null>(null);
+  const [v2RefreshNonce, setV2RefreshNonce] = useState(0);
 
   const [onboardOpen, setOnboardOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -114,6 +126,15 @@ export function App() {
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [switchingRole, setSwitchingRole] = useState(false);
 
+  const prefs = useMemo(
+    () => ({ ...DEFAULT_USER_PREFERENCES, ...(user?.preferences_json ?? {}) }),
+    [user?.preferences_json],
+  );
+  const microAudioRef = useRef(prefs.enable_micro_audio);
+  useEffect(() => {
+    microAudioRef.current = prefs.enable_micro_audio;
+  }, [prefs.enable_micro_audio]);
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
@@ -122,6 +143,14 @@ export function App() {
       // ignore
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (prefs.reduced_motion) {
+      document.documentElement.setAttribute('data-reduced-motion', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-reduced-motion');
+    }
+  }, [prefs.reduced_motion]);
 
   useEffect(() => {
     const id = window.setInterval(() => setRealClock(readRealClock()), 15_000);
@@ -142,6 +171,9 @@ export function App() {
     setAuthToken(null);
     setSimClock(null);
     setSimulatedTime(null);
+    setStudentAttendance(null);
+    setCalendarEvents([]);
+    setActiveTab('timetable');
     try {
       localStorage.removeItem(TOKEN_KEY);
     } catch {
@@ -205,18 +237,33 @@ export function App() {
     });
   }, [user?.section_id]);
 
+  const loadStudentAttendance = useCallback(async () => {
+    if (!user || !token || (user.role !== 'student' && user.role !== 'cr')) {
+      setStudentAttendance(null);
+      return;
+    }
+    try {
+      const summary = await api.studentAttendanceSummary(user.id);
+      setStudentAttendance(summary);
+    } catch {
+      setStudentAttendance(null);
+    }
+  }, [user, token]);
+
   const loadSectionData = useCallback(
     async (secId: string) => {
       if (!secId || !token) return;
       try {
-        const [subRes, slotRes, ovRes] = await Promise.all([
+        const [subRes, slotRes, ovRes, calRes] = await Promise.all([
           api.listSubjects({ section_id: secId }),
           api.listSlots({ section_id: secId }),
           api.listOverrides({ section_id: secId }),
+          api.listCalendarEvents({ section_id: secId }).catch(() => ({ events: [] as CalendarEventDTO[] })),
         ]);
         setSubjects(subRes.subjects);
         setSlots(slotRes.slots);
         setOverrides(ovRes.overrides);
+        setCalendarEvents(calRes.events);
 
         if (user?.role === 'teacher' || user?.role === 'admin') {
           try {
@@ -239,7 +286,8 @@ export function App() {
     if (!user || !token) return;
     setLabBatchFilter(user.role === 'student' || user.role === 'cr' ? user.lab_batch || 'ALL' : 'ALL');
     void loadSections();
-  }, [user, token, loadSections]);
+    void loadStudentAttendance();
+  }, [user, token, loadSections, loadStudentAttendance]);
 
   useEffect(() => {
     if (user && token && activeSectionId) {
@@ -256,8 +304,11 @@ export function App() {
       if (evt.type === 'audit.undone') {
         void loadSections();
       }
+      void loadStudentAttendance();
+      setV2RefreshNonce((n) => n + 1);
+      playStudioChime('live_update', microAudioRef.current);
     },
-    [activeSectionId, loadSectionData, loadSections],
+    [activeSectionId, loadSectionData, loadSections, loadStudentAttendance],
   );
 
   const { status: liveStatus } = useSectionLiveStream({
@@ -308,6 +359,7 @@ export function App() {
       setToken(res.token);
       setUser(res.user);
       if (res.user.section_id) setActiveSectionId(res.user.section_id);
+      setV2RefreshNonce((n) => n + 1);
     } catch (err) {
       setBannerError(errorMessage(err));
     } finally {
@@ -335,6 +387,8 @@ export function App() {
         setActiveSectionId(res.user.section_id);
         await loadSectionData(res.user.section_id);
       }
+      await loadStudentAttendance();
+      setV2RefreshNonce((n) => n + 1);
     } catch (err) {
       setBannerError(errorMessage(err));
     } finally {
@@ -346,8 +400,11 @@ export function App() {
     try {
       await api.undoAction(actionId);
       setUndoToast(null);
+      playStudioChime('undo', prefs.enable_micro_audio);
       await loadSections();
       if (activeSectionId) await loadSectionData(activeSectionId);
+      await loadStudentAttendance();
+      setV2RefreshNonce((n) => n + 1);
     } catch (err) {
       setBannerError(errorMessage(err));
     }
@@ -387,6 +444,40 @@ export function App() {
     [overrides, activeClock.date],
   );
 
+  const pendingCrCount = useMemo(
+    () => todayOverrides.filter((o) => o.verification_state === 'pending_teacher_ack').length,
+    [todayOverrides],
+  );
+
+  const attendanceBySubject = useMemo(() => {
+    if (!studentAttendance) return undefined;
+    const map: Record<string, StudentSubjectAttendanceItem> = {};
+    for (const item of studentAttendance.subjects) {
+      map[item.subject_id] = item;
+    }
+    return map;
+  }, [studentAttendance]);
+
+  const {
+    alarms,
+    dismissAlarm,
+    snoozeAlarm,
+    dismissAutoMuted,
+    dismissedAutoMutedIds,
+  } = useSmartAlarms({
+    user,
+    sectionId: activeSectionId,
+    date: activeClock.date,
+    currentTimeHHMM: activeClock.time,
+    slots,
+    subjects,
+    overrides,
+    holidays: calendarEvents,
+    enabled: Boolean(user && token) && prefs.alarms_enabled,
+    microAudioEnabled: prefs.enable_micro_audio,
+    leadMinutes: prefs.alarm_lead_minutes,
+  });
+
   function openBroadcastForItem(item: DayItem) {
     if (!item.slotDbId) return;
     setBroadcastSlot({
@@ -415,22 +506,37 @@ export function App() {
     }
   }
 
+  const solarBackdrop = (
+    <SolarSkyHorizon3D
+      timeHHMM={activeClock.time}
+      theme={theme}
+      enabled={prefs.enable_3d_orb}
+      reducedMotion={prefs.reduced_motion}
+    />
+  );
+
   if (booting) {
     return (
-      <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', color: 'var(--ink-muted)' }}>
-        <p className="mono">Loading schedule…</p>
-      </main>
+      <>
+        {solarBackdrop}
+        <main className="shell-stage" style={{ display: 'grid', placeItems: 'center', color: 'var(--ink-muted)' }}>
+          <p className="mono">Loading schedule…</p>
+        </main>
+      </>
     );
   }
 
   if (!user || !token) {
     return (
-      <RoleEntryWall
-        demoMode={serverDemoMode}
-        onAuthenticated={handleAuthenticated}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-      />
+      <>
+        {solarBackdrop}
+        <RoleEntryWall
+          demoMode={serverDemoMode}
+          onAuthenticated={handleAuthenticated}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        />
+      </>
     );
   }
 
@@ -442,8 +548,257 @@ export function App() {
     (user.role === 'cr' && user.section_id === activeSectionId) ||
     (user.role === 'student' && user.section_id === activeSectionId && slots.length === 0);
 
+  const firstLiveOrNext =
+    todayItems.find((i) => i.slotDbId && i.status !== 'completed') ??
+    todayItems.find((i) => i.slotDbId);
+
   return (
-    <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+    <>
+      {solarBackdrop}
+
+      <div className="shell-stage">
+        <AppShellNav
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          sections={sections}
+          activeSectionId={activeSectionId}
+          onSelectSection={setActiveSectionId}
+          user={user}
+          liveStatus={liveStatus}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onOpenOnboarding={() => setOnboardOpen(true)}
+          onOpenSetup={canSeedTimetable ? () => setSetupOpen(true) : undefined}
+          onOpenCrud={() =>
+            setCrudState({ open: true, tab: canEditCrud ? 'slot' : 'history', editingSlot: null })
+          }
+          onLogout={() => void handleLogout()}
+          canEdit={canEditCrud}
+          pendingCount={user.role === 'teacher' || user.role === 'admin' ? pendingCrCount : 0}
+        />
+
+        <main className="shell-container shell-main">
+          {bannerError ? (
+            <div
+              role="alert"
+              className="glass-panel"
+              style={{
+                padding: '0.8rem 1.1rem',
+                borderColor: 'var(--danger)',
+                background: 'var(--cancelled-soft)',
+                color: 'var(--cancelled-ink)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+              }}
+            >
+              <span style={{ fontSize: '0.88rem' }}>{bannerError}</span>
+              <button type="button" className="btn btn-sm" onClick={() => setBannerError(null)}>
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+
+          <ActiveAlarmBanner
+            alarms={alarms}
+            enabled={prefs.alarms_enabled}
+            onDismissAlarm={dismissAlarm}
+            onSnoozeAlarm={snoozeAlarm}
+            dismissedAutoMutedIds={dismissedAutoMutedIds}
+            onDismissAutoMuted={dismissAutoMuted}
+          />
+
+          {activeTab === 'timetable' ? (
+            <>
+              <PendingCrQueueBanner
+                overrides={todayOverrides}
+                slotLabelMap={slotLabelMap}
+                actorRole={user.role}
+                token={token}
+                onResolved={(actionId) => {
+                  if (actionId) setUndoToast({ actionId, label: 'Updated CR override status' });
+                  if (activeSectionId) void loadSectionData(activeSectionId);
+                }}
+              />
+
+              {/* Compact workspace action strip (when relevant for role) */}
+              {(canSeedTimetable || canBroadcast || canEditCrud || (serverDemoMode && !presentationOn)) ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div>
+                    <p className="eyebrow">
+                      {activeSection?.code ?? 'Section'} · {activeClock.date} · {activeClock.time}
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem' }}>
+                    {canSeedTimetable ? (
+                      <button type="button" className="btn btn-sm" onClick={() => setSetupOpen(true)}>
+                        <CalendarPlus size={14} aria-hidden />
+                        Setup Timetable
+                      </button>
+                    ) : null}
+
+                    {canBroadcast && firstLiveOrNext ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => openBroadcastForItem(firstLiveOrNext)}
+                      >
+                        <Radio size={14} aria-hidden />
+                        Broadcast Status
+                      </button>
+                    ) : null}
+
+                    {canEditCrud ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setCrudState({ open: true, tab: 'slot', editingSlot: null })}
+                        >
+                          <Plus size={14} aria-hidden />
+                          Add Slot
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setCrudState({ open: true, tab: 'history', editingSlot: null })}
+                        >
+                          <History size={14} aria-hidden />
+                          History
+                        </button>
+                      </>
+                    ) : null}
+
+                    {serverDemoMode && !presentationOn ? (
+                      <button type="button" className="btn btn-sm" onClick={() => setPresentationOn(true)}>
+                        <SlidersHorizontal size={14} aria-hidden />
+                        Demo
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Borderless 3D Now & Next Focus Stage */}
+              <NowNextDepthDeck
+                slots={deckSlots}
+                sectionCode={activeSection?.code ?? 'SECTION'}
+                currentTimeLabel={`${activeClock.date} · ${activeClock.time}`}
+                onSelectSlot={canBroadcast ? openBroadcastFromDeck : undefined}
+                onActionClick={canBroadcast ? openBroadcastFromDeck : undefined}
+              />
+
+              <WeeklyBoxyGrid
+                sectionId={activeSectionId}
+                slots={slots}
+                subjects={subjects}
+                overrides={overrides}
+                teacherNames={teacherNames}
+                labBatch={labBatchFilter}
+                availableBatches={activeSection?.batches ?? ['B1', 'B2']}
+                onChangeBatch={setLabBatchFilter}
+                now={activeClock}
+                actorRole={user.role}
+                onSelectItem={canBroadcast ? openBroadcastForItem : undefined}
+                onBroadcastItem={canBroadcast ? openBroadcastForItem : undefined}
+                onEditSlot={(s) => setCrudState({ open: true, tab: 'slot', editingSlot: s })}
+                onDeleteSlot={(s) => void handleQuickDeleteSlot(s)}
+                attendanceBySubject={attendanceBySubject}
+                onInspectSubject={
+                  user.role === 'student' || user.role === 'cr'
+                    ? () => setActiveTab('attendance')
+                    : undefined
+                }
+              />
+
+              <section className="glass-panel" style={{ padding: '1.25rem 1.35rem' }}>
+                <LiveChangeFeed
+                  overrides={todayOverrides}
+                  slotLabelMap={slotLabelMap}
+                  liveStatus={liveStatus}
+                  actorRole={user.role}
+                  token={token}
+                  onRefresh={() => {
+                    if (activeSectionId) void loadSectionData(activeSectionId);
+                  }}
+                />
+              </section>
+            </>
+          ) : null}
+
+          {activeTab === 'attendance' ? (
+            <AttendancePanel
+              user={user}
+              section={activeSection}
+              subjects={subjects}
+              todayDate={activeClock.date}
+              refreshNonce={v2RefreshNonce}
+              reducedMotion={prefs.reduced_motion}
+              onActionUndoable={(action) => setUndoToast(action)}
+              onAttendanceMutated={() => {
+                void loadStudentAttendance();
+                setV2RefreshNonce((n) => n + 1);
+              }}
+              render3DViz={({ subjects: attSubs, threshold, selectedSubjectId, onSelectSubject }) => (
+                <Suspense
+                  fallback={
+                    <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center' }}>
+                      Loading 3D Health Model…
+                    </div>
+                  }
+                >
+                  <LazyAttendanceOrbital3D
+                    subjects={attSubs}
+                    threshold={threshold}
+                    enabled={prefs.enable_3d_orb}
+                    reducedMotion={prefs.reduced_motion}
+                    selectedSubjectId={selectedSubjectId}
+                    onSelectSubject={onSelectSubject}
+                    theme={theme}
+                  />
+                </Suspense>
+              )}
+            />
+          ) : null}
+
+          {activeTab === 'calendar' ? (
+            <CalendarRoutinePanel
+              user={user}
+              section={activeSection}
+              activeDate={activeClock.date}
+              refreshNonce={v2RefreshNonce}
+              onActionUndoable={(action) => setUndoToast(action)}
+              onCalendarMutated={() => {
+                if (activeSectionId) void loadSectionData(activeSectionId);
+                setV2RefreshNonce((n) => n + 1);
+              }}
+            />
+          ) : null}
+
+          {activeTab === 'settings' ? (
+            <AlarmsSettingsPanel
+              user={user}
+              alarms={alarms}
+              theme={theme}
+              onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onPreferencesUpdated={(updatedUser) => setUser(updatedUser)}
+              onDismissAlarm={dismissAlarm}
+              onSnoozeAlarm={snoozeAlarm}
+              onOpenOnboarding={() => setOnboardOpen(true)}
+            />
+          ) : null}
+        </main>
+      </div>
+
       {serverDemoMode && presentationOn ? (
         <DemoTimeTravelBar
           currentRole={user.role}
@@ -460,203 +815,6 @@ export function App() {
         />
       ) : null}
 
-      <header
-        style={{
-          borderBottom: '1px solid var(--line)',
-          background: 'var(--surface)',
-          padding: '0.8rem 1rem',
-        }}
-      >
-        <div
-          style={{
-            maxWidth: '84rem',
-            margin: '0 auto',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-            <div>
-              <p className="eyebrow">Smart Timetable</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.15rem' }}>
-                <label className="sr-only" htmlFor="active-section-select">
-                  Section
-                </label>
-                <select
-                  id="active-section-select"
-                  className="field mono"
-                  style={{ width: 'auto', minHeight: '2rem', fontWeight: 700, padding: '0 0.65rem' }}
-                  value={activeSectionId}
-                  onChange={(e) => setActiveSectionId(e.target.value)}
-                >
-                  {sections.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.code}
-                    </option>
-                  ))}
-                </select>
-                <span className="badge">{ROLE_LABEL[user.role]}</span>
-                {user.roll_number ? (
-                  <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                    {user.roll_number}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-            {user.role === 'student' || user.role === 'cr' ? (
-              <button type="button" className="btn btn-sm" onClick={() => setOnboardOpen(true)}>
-                <UserCog size={14} aria-hidden />
-                Section & Roll
-              </button>
-            ) : null}
-
-            {canSeedTimetable ? (
-              <button type="button" className="btn btn-sm" onClick={() => setSetupOpen(true)}>
-                <CalendarPlus size={14} aria-hidden />
-                Timetable Setup
-              </button>
-            ) : null}
-
-            {canEditCrud ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => setCrudState({ open: true, tab: 'slot', editingSlot: null })}
-                >
-                  Add Slot
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setCrudState({ open: true, tab: 'history', editingSlot: null })}
-                >
-                  <History size={14} aria-hidden />
-                  Undo History
-                </button>
-              </>
-            ) : null}
-
-            {serverDemoMode && !presentationOn ? (
-              <button type="button" className="btn btn-sm" onClick={() => setPresentationOn(true)}>
-                <SlidersHorizontal size={14} aria-hidden />
-                Demo Bar
-              </button>
-            ) : null}
-
-            <button
-              type="button"
-              className="btn btn-sm btn-icon"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={theme === 'dark' ? 'Warm Paper Light' : 'Charcoal Dark'}
-            >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-sm btn-quiet"
-              onClick={() => void handleLogout()}
-              title="Sign out"
-            >
-              <LogOut size={14} aria-hidden />
-              Exit
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main
-        style={{
-          flex: 1,
-          maxWidth: '84rem',
-          width: '100%',
-          margin: '0 auto',
-          padding: '1.25rem 1rem 3rem',
-          display: 'grid',
-          gap: '1.5rem',
-          alignContent: 'start',
-        }}
-      >
-        {bannerError ? (
-          <div
-            role="alert"
-            className="card"
-            style={{
-              padding: '0.75rem 1rem',
-              borderColor: 'var(--danger)',
-              background: 'var(--cancelled-soft)',
-              color: 'var(--cancelled-ink)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-            }}
-          >
-            <span style={{ fontSize: '0.88rem' }}>{bannerError}</span>
-            <button type="button" className="btn btn-sm" onClick={() => setBannerError(null)}>
-              Dismiss
-            </button>
-          </div>
-        ) : null}
-
-        <PendingCrQueueBanner
-          overrides={todayOverrides}
-          slotLabelMap={slotLabelMap}
-          actorRole={user.role}
-          token={token}
-          onResolved={(actionId) => {
-            if (actionId) setUndoToast({ actionId, label: 'Updated CR override status' });
-            if (activeSectionId) void loadSectionData(activeSectionId);
-          }}
-        />
-
-        <NowNextDepthDeck
-          slots={deckSlots}
-          sectionCode={activeSection?.code ?? 'SECTION'}
-          currentTimeLabel={`${activeClock.date} · ${activeClock.time}`}
-          onSelectSlot={canBroadcast ? openBroadcastFromDeck : undefined}
-          onActionClick={canBroadcast ? openBroadcastFromDeck : undefined}
-        />
-
-        <WeeklyBoxyGrid
-          sectionId={activeSectionId}
-          slots={slots}
-          subjects={subjects}
-          overrides={overrides}
-          teacherNames={teacherNames}
-          labBatch={labBatchFilter}
-          availableBatches={activeSection?.batches ?? ['B1', 'B2']}
-          onChangeBatch={setLabBatchFilter}
-          now={activeClock}
-          actorRole={user.role}
-          onSelectItem={canBroadcast ? openBroadcastForItem : undefined}
-          onBroadcastItem={canBroadcast ? openBroadcastForItem : undefined}
-          onEditSlot={(s) => setCrudState({ open: true, tab: 'slot', editingSlot: s })}
-          onDeleteSlot={(s) => void handleQuickDeleteSlot(s)}
-        />
-
-        <section className="card" style={{ padding: '1rem 1.15rem' }}>
-          <LiveChangeFeed
-            overrides={todayOverrides}
-            slotLabelMap={slotLabelMap}
-            liveStatus={liveStatus}
-            actorRole={user.role}
-            token={token}
-            onRefresh={() => {
-              if (activeSectionId) void loadSectionData(activeSectionId);
-            }}
-          />
-        </section>
-      </main>
-
       <OnboardingModal
         isOpen={onboardOpen}
         onClose={() => setOnboardOpen(false)}
@@ -666,6 +824,7 @@ export function App() {
           setUser(updated);
           if (updated.section_id) setActiveSectionId(updated.section_id);
           setLabBatchFilter(updated.lab_batch || 'ALL');
+          void loadStudentAttendance();
         }}
       />
 
@@ -736,6 +895,6 @@ export function App() {
       />
 
       <UndoToast action={undoToast} onUndo={handleUndo} onDismiss={() => setUndoToast(null)} />
-    </div>
+    </>
   );
 }

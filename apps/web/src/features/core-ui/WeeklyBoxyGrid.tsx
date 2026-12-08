@@ -1,10 +1,13 @@
-import { Pencil, Radio, Trash2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { BarChart2, CalendarRange, Pencil, Radio, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useEffect, useMemo, useState } from 'react';
 import { TiltedSubjectCard } from '../motion-3d';
 import {
   WEEK_DAYS,
   dateForWeekday,
+  dayOfWeekOf,
   type SlotOverrideDTO,
+  type StudentSubjectAttendanceItem,
   type SubjectDTO,
   type TimetableSlotDTO,
   type UserRole,
@@ -28,6 +31,15 @@ export interface WeeklyBoxyGridProps {
   onBroadcastItem?: (item: DayItem) => void;
   onEditSlot?: (slot: TimetableSlotDTO) => void;
   onDeleteSlot?: (slot: TimetableSlotDTO) => void;
+  attendanceBySubject?: Record<string, StudentSubjectAttendanceItem>;
+  onInspectSubject?: (subjectId: string) => void;
+}
+
+const DAY_PILL_SPRING = { type: 'spring' as const, stiffness: 460, damping: 36, mass: 0.9 };
+
+function clampCollegeDow(date: string): number {
+  const dow = dayOfWeekOf(date);
+  return dow >= 1 && dow <= 6 ? dow : 1;
 }
 
 export function WeeklyBoxyGrid({
@@ -46,10 +58,31 @@ export function WeeklyBoxyGrid({
   onBroadcastItem,
   onEditSlot,
   onDeleteSlot,
+  attendanceBySubject,
+  onInspectSubject,
 }: WeeklyBoxyGridProps) {
   const canBroadcast = actorRole === 'cr' || actorRole === 'teacher' || actorRole === 'admin';
   const canMutateSlot = actorRole === 'teacher' || actorRole === 'admin';
   const slotById = useMemo(() => new Map(slots.map((s) => [s.id, s])), [slots]);
+
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false,
+  );
+  const [selectedDow, setSelectedDow] = useState<number>(() => clampCollegeDow(now.date));
+  const [showAllWeekMobile, setShowAllWeekMobile] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = () => setIsMobile(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    setSelectedDow(clampCollegeDow(now.date));
+  }, [now.date]);
 
   const columns = useMemo(
     () =>
@@ -70,6 +103,12 @@ export function WeeklyBoxyGrid({
     [sectionId, slots, subjects, overrides, teacherNames, labBatch, now],
   );
 
+  const visibleColumns = useMemo(() => {
+    if (!isMobile || showAllWeekMobile) return columns;
+    const match = columns.find((c) => c.dow === selectedDow);
+    return match ? [match] : columns.slice(0, 1);
+  }, [columns, isMobile, showAllWeekMobile, selectedDow]);
+
   const totalShown = columns.reduce((acc, c) => acc + c.items.length, 0);
 
   return (
@@ -80,17 +119,17 @@ export function WeeklyBoxyGrid({
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '0.75rem',
-          marginBottom: '0.85rem',
+          gap: '0.85rem',
+          marginBottom: '1rem',
         }}
       >
         <div>
-          <p className="eyebrow">Mon – Sat Ledger</p>
-          <h2 style={{ fontSize: '1.25rem', marginTop: '0.15rem' }}>Weekly Timetable</h2>
+          <p className="eyebrow">Mon – Sat Schedule</p>
+          <h2 style={{ fontSize: '1.3rem', marginTop: '0.15rem' }}>Weekly Timetable</h2>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-          <span className="eyebrow" style={{ marginRight: '0.2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <span className="eyebrow" style={{ marginRight: '0.15rem' }}>
             Batch
           </span>
           {['ALL', ...availableBatches].map((b) => (
@@ -104,60 +143,68 @@ export function WeeklyBoxyGrid({
               {b === 'ALL' ? 'ALL' : b}
             </button>
           ))}
+
+          <button
+            type="button"
+            aria-pressed={showAllWeekMobile}
+            className={`btn btn-sm cui-week-toggle ${showAllWeekMobile ? 'btn-primary' : ''}`}
+            onClick={() => setShowAllWeekMobile((v) => !v)}
+          >
+            <CalendarRange size={13} aria-hidden />
+            {showAllWeekMobile ? 'Single Day' : 'All Week'}
+          </button>
         </div>
       </div>
 
+      {/* Mobile 1-tap Horizontal Day Pill Strip */}
+      {!showAllWeekMobile ? (
+        <div className="cui-mobile-day-strip" role="tablist" aria-label="Select weekday">
+          {WEEK_DAYS.map((d) => {
+            const active = selectedDow === d.dow;
+            return (
+              <button
+                key={d.dow}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-active={active}
+                className="cui-day-pill-btn"
+                onClick={() => setSelectedDow(d.dow)}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="day-pill"
+                    className="cui-nav-tab-pill"
+                    transition={DAY_PILL_SPRING}
+                    aria-hidden
+                  />
+                ) : null}
+                <span style={{ position: 'relative', zIndex: 1 }}>{d.short}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       {totalShown === 0 ? (
         <div
-          className="card"
+          className="glass-panel"
           style={{
-            padding: '2.25rem 1.5rem',
+            padding: '2.5rem 1.5rem',
             textAlign: 'center',
             color: 'var(--ink-muted)',
           }}
         >
           <p style={{ fontWeight: 600, color: 'var(--ink)' }}>No classes scheduled for this filter yet.</p>
-          <p style={{ fontSize: '0.875rem', marginTop: '0.35rem' }}>
+          <p style={{ fontSize: '0.88rem', marginTop: '0.35rem' }}>
             Use <strong>Timetable Setup</strong> to build slots manually or upload a PDF / timetable image.
           </p>
         </div>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(13.5rem, 1fr))',
-            border: '1px solid var(--grid-line)',
-            borderRadius: 'var(--radius-md)',
-            overflow: 'hidden',
-            background: 'var(--surface)',
-            boxShadow: 'var(--shadow-raised)',
-          }}
-        >
-          {columns.map((col) => (
-            <div
-              key={col.dow}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                borderRight: '1px solid var(--grid-line)',
-                borderBottom: '1px solid var(--grid-line)',
-                background: col.isToday
-                  ? 'color-mix(in oklch, var(--brand-soft) 28%, var(--surface))'
-                  : 'var(--surface)',
-                minHeight: '14rem',
-              }}
-            >
-              <header
-                style={{
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  justifyContent: 'space-between',
-                  gap: '0.5rem',
-                  padding: '0.65rem 0.75rem',
-                  borderBottom: '1px solid var(--grid-line)',
-                  background: col.isToday ? 'var(--brand-soft)' : 'var(--surface-sunk)',
-                }}
-              >
+        <div className="cui-week-grid">
+          {visibleColumns.map((col) => (
+            <div key={col.dow} className="cui-day-col">
+              <header className="cui-day-head" data-today={col.isToday}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem' }}>
                   <span style={{ fontWeight: 700, fontSize: '0.92rem' }}>{col.short}</span>
                   <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
@@ -167,15 +214,19 @@ export function WeeklyBoxyGrid({
                 {col.isToday ? <span className="badge badge-live">Today</span> : null}
               </header>
 
-              <div style={{ padding: '0.65rem', display: 'grid', gap: '0.65rem', alignContent: 'start' }}>
+              <div className="cui-day-slots">
                 {col.items.length === 0 ? (
-                  <p className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-faint)', padding: '0.6rem 0.2rem' }}>
-                    — Free day
-                  </p>
+                  <p className="cui-day-free">— Free day</p>
                 ) : (
                   col.items.map((item) => {
                     const dbSlot = item.slotDbId ? slotById.get(item.slotDbId) : undefined;
-                    const showActions = (canBroadcast && item.slotDbId) || (canMutateSlot && dbSlot);
+                    const att = attendanceBySubject?.[item.subjectId];
+                    const showActions =
+                      (canBroadcast && item.slotDbId) ||
+                      (canMutateSlot && dbSlot) ||
+                      Boolean(att) ||
+                      Boolean(onInspectSubject);
+
                     return (
                       <TiltedSubjectCard
                         key={`${col.date}-${item.slotId}`}
@@ -197,6 +248,26 @@ export function WeeklyBoxyGrid({
                         actionSlot={
                           showActions ? (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              {att ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm mono tnum"
+                                  onClick={() => onInspectSubject?.(item.subjectId)}
+                                  title="Open subject attendance details"
+                                >
+                                  <BarChart2 size={12} aria-hidden />
+                                  {att.percentage.toFixed(0)}%
+                                </button>
+                              ) : onInspectSubject ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() => onInspectSubject(item.subjectId)}
+                                  title="Inspect subject attendance"
+                                >
+                                  <BarChart2 size={12} aria-hidden />
+                                </button>
+                              ) : null}
                               {canBroadcast && item.slotDbId && onBroadcastItem ? (
                                 <button
                                   type="button"

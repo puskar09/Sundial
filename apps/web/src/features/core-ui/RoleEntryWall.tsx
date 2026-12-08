@@ -1,4 +1,5 @@
-import { Lock, LogIn, ShieldCheck, Sparkles, UserCheck, Users } from 'lucide-react';
+import { Lock, LogIn, Moon, ShieldCheck, Sparkles, Sun, UserCheck, Users } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import { ROLE_LABEL, errorMessage, type UserDTO, type UserRole } from '../../lib/types';
@@ -20,7 +21,7 @@ const DEMO_CARDS: ReadonlyArray<{
     role: 'student',
     persona: 'Puskar Mishra',
     tag: 'AIMLB · Batch B1',
-    detail: 'Live schedule, Now & Next deck, batch-filtered weekly grid.',
+    detail: 'Live schedule, 3D attendance flip cards, What-If simulator & alarms.',
   },
   {
     role: 'cr',
@@ -32,13 +33,13 @@ const DEMO_CARDS: ReadonlyArray<{
     role: 'teacher',
     persona: 'Prof. Rajesh Sharma',
     tag: 'Operating Systems',
-    detail: 'Verify CR updates in 1 tap, broadcast class status, edit & undo.',
+    detail: '10-sec roll-call, verify CR updates in 1 tap, broadcast & undo.',
   },
   {
     role: 'admin',
     persona: 'Dr. Meera Kulkarni',
     tag: 'Campus Admin',
-    detail: 'Full CRUD across sections & slots, verification, universal undo.',
+    detail: 'Full CRUD across sections, slots & holidays with universal undo.',
   },
 ];
 
@@ -86,75 +87,79 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
 
   return (
     <div
+      className="shell-stage"
       style={{
-        minHeight: '100dvh',
         display: 'grid',
         gridTemplateRows: 'auto 1fr',
-        padding: 'clamp(1rem, 3vw, 2.25rem)',
+        paddingBlock: '1.5rem 2.5rem',
       }}
     >
       <header
+        className="shell-container"
         style={{
-          maxWidth: '64rem',
-          width: '100%',
-          margin: '0 auto',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '1rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <span
-            aria-hidden
-            style={{
-              width: '1.75rem',
-              height: '1.75rem',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--brand)',
-              color: 'var(--ink-on-brand)',
-              display: 'grid',
-              placeItems: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontWeight: 600,
-              fontSize: '0.8rem',
-            }}
-          >
+        <div
+          className="glass-pill"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+            padding: '0.4rem 0.9rem 0.4rem 0.45rem',
+          }}
+        >
+          <span className="cui-brand-mark" aria-hidden>
             ST
           </span>
           <div>
-            <p className="eyebrow" style={{ lineHeight: 1 }}>
-              Campus Schedule Ledger
+            <p className="eyebrow" style={{ lineHeight: 1.05 }}>
+              Campus OS
             </p>
-            <p style={{ fontSize: '0.9rem', fontWeight: 600 }}>Smart Timetable</p>
+            <p style={{ fontSize: '0.88rem', fontWeight: 650 }}>Smart Timetable</p>
           </div>
         </div>
 
-        <button type="button" className="btn btn-sm" onClick={onToggleTheme}>
-          {theme === 'dark' ? 'Paper Light' : 'Charcoal Dark'}
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        >
+          {theme === 'dark' ? <Sun size={14} aria-hidden /> : <Moon size={14} aria-hidden />}
+          <span>{theme === 'dark' ? 'Ivory Light' : 'Obsidian Dark'}</span>
         </button>
       </header>
 
       <main
+        className="shell-container"
         style={{
-          maxWidth: '64rem',
-          width: '100%',
-          margin: '0 auto',
           display: 'grid',
           alignContent: 'center',
-          gap: '1.75rem',
+          gap: '2rem',
           paddingBlock: '2rem',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '1rem' }}>
-          <div style={{ maxWidth: '38rem' }}>
-            <p className="eyebrow" style={{ marginBottom: '0.5rem' }}>
-              Stage V1 · Live Section Dispatch
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            gap: '1.25rem',
+          }}
+        >
+          <div style={{ maxWidth: '40rem' }}>
+            <p className="eyebrow" style={{ marginBottom: '0.55rem' }}>
+              Spatial Studio · Live Campus Schedule
             </p>
-            <h1 style={{ fontSize: 'clamp(1.75rem, 3.6vw, 2.65rem)', fontWeight: 700 }}>
-              Every class change, verified in one room.
+            <h1 style={{ fontSize: 'clamp(1.85rem, 3.8vw, 2.85rem)', fontWeight: 700 }}>
+              Every class, roll-call & alarm in sync.
             </h1>
-            <p style={{ marginTop: '0.65rem', color: 'var(--ink-muted)', fontSize: '0.98rem' }}>
+            <p style={{ marginTop: '0.75rem', color: 'var(--ink-muted)', fontSize: '1rem' }}>
               Pick a campus role for Presentation Mode, or sign in with your institutional handle.
             </p>
           </div>
@@ -163,8 +168,8 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
             <div
               role="tablist"
               aria-label="Entry mode"
-              className="well"
-              style={{ display: 'inline-flex', padding: '0.2rem', gap: '0.2rem' }}
+              className="glass-pill"
+              style={{ display: 'inline-flex', padding: '0.25rem', gap: '0.25rem' }}
             >
               <button
                 type="button"
@@ -191,7 +196,16 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
         </div>
 
         {error ? (
-          <div role="alert" className="card" style={{ padding: '0.85rem 1rem', borderColor: 'var(--danger)', color: 'var(--cancelled-ink)', background: 'var(--cancelled-soft)' }}>
+          <div
+            role="alert"
+            className="glass-panel"
+            style={{
+              padding: '0.9rem 1.15rem',
+              borderColor: 'var(--danger)',
+              color: 'var(--cancelled-ink)',
+              background: 'var(--cancelled-soft)',
+            }}
+          >
             {error}
           </div>
         ) : null}
@@ -201,28 +215,30 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
             aria-label="One-tap demo roles"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(14.5rem, 1fr))',
-              gap: '0.9rem',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(15rem, 1fr))',
+              gap: '1rem',
             }}
           >
             {DEMO_CARDS.map((card) => {
               const Icon = ROLE_ICON[card.role];
               const isBusy = busyRole === card.role;
               return (
-                <button
+                <motion.button
                   key={card.role}
                   type="button"
                   disabled={busyRole !== null}
                   onClick={() => void enterDemo(card.role)}
-                  className="card"
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.985 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  className="glass-panel glass-reactive"
                   style={{
                     textAlign: 'left',
-                    padding: '1.15rem',
+                    padding: '1.3rem',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    gap: '1rem',
-                    transition: 'transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out)',
+                    gap: '1.1rem',
                   }}
                 >
                   <div>
@@ -230,11 +246,11 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
                       <span className="badge">{ROLE_LABEL[card.role]}</span>
                       <Icon size={16} aria-hidden style={{ color: 'var(--ink-muted)' }} />
                     </div>
-                    <h2 style={{ fontSize: '1.15rem', marginTop: '0.75rem' }}>{card.persona}</h2>
-                    <p className="mono" style={{ fontSize: '0.76rem', color: 'var(--brand)', marginTop: '0.2rem' }}>
+                    <h2 style={{ fontSize: '1.18rem', marginTop: '0.85rem' }}>{card.persona}</h2>
+                    <p className="mono" style={{ fontSize: '0.76rem', color: 'var(--brand)', marginTop: '0.25rem', fontWeight: 600 }}>
                       {card.tag}
                     </p>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', marginTop: '0.55rem' }}>
+                    <p style={{ fontSize: '0.86rem', color: 'var(--ink-muted)', marginTop: '0.6rem', lineHeight: 1.5 }}>
                       {card.detail}
                     </p>
                   </div>
@@ -242,7 +258,7 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
                     className="mono"
                     style={{
                       fontSize: '0.76rem',
-                      fontWeight: 600,
+                      fontWeight: 650,
                       color: 'var(--ink)',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -251,17 +267,17 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
                   >
                     {isBusy ? 'Entering…' : `Enter as ${ROLE_LABEL[card.role]} →`}
                   </span>
-                </button>
+                </motion.button>
               );
             })}
           </section>
         ) : (
           <form
             onSubmit={enterCredentials}
-            className="card"
-            style={{ maxWidth: '28rem', padding: '1.4rem', display: 'grid', gap: '0.9rem' }}
+            className="glass-panel-elevated"
+            style={{ maxWidth: '28rem', padding: '1.6rem', display: 'grid', gap: '1rem' }}
           >
-            <h2 style={{ fontSize: '1.15rem' }}>Account Sign In</h2>
+            <h2 style={{ fontSize: '1.2rem' }}>Account Sign In</h2>
             <div>
               <label className="label" htmlFor="login-handle">
                 Campus email or handle

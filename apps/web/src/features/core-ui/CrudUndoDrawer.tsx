@@ -261,8 +261,8 @@ export function CrudUndoDrawer({
       <aside className="sheet" role="dialog" aria-modal="true" aria-labelledby="crud-drawer-title">
         <header
           style={{
-            padding: '1.1rem 1.25rem',
-            borderBottom: '1px solid var(--line)',
+            padding: '1.25rem 1.5rem',
+            borderBottom: '1px solid var(--glass-border)',
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
@@ -271,7 +271,7 @@ export function CrudUndoDrawer({
         >
           <div>
             <p className="eyebrow">Ledger & Undo Stack</p>
-            <h2 id="crud-drawer-title" style={{ fontSize: '1.2rem', marginTop: '0.15rem' }}>
+            <h2 id="crud-drawer-title" style={{ fontSize: '1.25rem', marginTop: '0.15rem' }}>
               {editingSlot ? 'Edit Class Slot' : 'Schedule CRUD & History'}
             </h2>
           </div>
@@ -285,10 +285,10 @@ export function CrudUndoDrawer({
           aria-label="Manage schedule"
           style={{
             display: 'flex',
-            gap: '0.35rem',
-            padding: '0.65rem 1.25rem',
-            borderBottom: '1px solid var(--line)',
-            background: 'var(--surface-sunk)',
+            gap: '0.4rem',
+            padding: '0.75rem 1.5rem',
+            borderBottom: '1px solid var(--glass-border)',
+            background: 'var(--glass-bg-sunk)',
           }}
         >
           {isPrivileged ? (
@@ -325,7 +325,7 @@ export function CrudUndoDrawer({
           </button>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: '1.15rem 1.25rem', display: 'grid', gap: '1rem', alignContent: 'start' }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '1.35rem 1.5rem', display: 'grid', gap: '1.1rem', alignContent: 'start' }}>
           {error ? (
             <div
               role="alert"

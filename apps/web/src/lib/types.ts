@@ -3,24 +3,86 @@
  * DTOs are re-exported from the frozen V0 contract package.
  */
 import type {
+  AlarmContext,
+  AttendanceMetrics,
+  AttendanceRecordDTO,
+  AttendanceSessionDTO,
+  AttendanceSessionStatus,
+  CalendarEventDTO,
+  CalendarEventType,
+  CalendarScope,
+  EffectiveDaySlot,
   MutationAuditLogDTO,
+  PublicRosterMemberDTO,
+  RoutineCushionResult,
   SectionDTO,
   SlotOverrideDTO,
+  SubjectAttendanceSummary,
   SubjectDTO,
   TimetableSlotDTO,
   UserDTO,
+  UserPreferences,
   UserRole,
 } from '@smart-timetable/shared';
 
 export type {
+  AlarmContext,
+  AttendanceMetrics,
+  AttendanceRecordDTO,
+  AttendanceSessionDTO,
+  AttendanceSessionStatus,
+  CalendarEventDTO,
+  CalendarEventType,
+  CalendarScope,
+  EffectiveDaySlot,
   MutationAuditLogDTO,
+  PublicRosterMemberDTO,
+  RoutineCushionResult,
   SectionDTO,
   SlotOverrideDTO,
+  SubjectAttendanceSummary,
   SubjectDTO,
   TimetableSlotDTO,
   UserDTO,
+  UserPreferences,
   UserRole,
 };
+
+export type AppTab = 'timetable' | 'attendance' | 'calendar' | 'settings';
+
+export interface AttendanceSessionWithRecordsDTO extends AttendanceSessionDTO {
+  records: AttendanceRecordDTO[];
+}
+
+export interface StudentSubjectAttendanceItem extends SubjectAttendanceSummary {
+  subject_code: string;
+  subject_name: string;
+  session_type: 'lecture' | 'lab' | 'tutorial' | 'period';
+  unit_weight: number;
+  what_if_projection?: AttendanceMetrics;
+}
+
+export interface StudentAttendanceSummaryResponse {
+  student_id: string;
+  section_id: string;
+  section_code: string;
+  lab_batch: string;
+  attendance_threshold: number;
+  overall: AttendanceMetrics;
+  subjects: StudentSubjectAttendanceItem[];
+}
+
+export interface SectionRosterResponse {
+  section_id: string;
+  section_code: string;
+  total_joined: number;
+  members: Array<UserDTO | PublicRosterMemberDTO>;
+}
+
+export interface RoutineCushionApiResponse extends RoutineCushionResult {
+  effective_slots: EffectiveDaySlot[];
+  alarms: AlarmContext[];
+}
 
 export type ThemeName = 'light' | 'dark';
 

@@ -1,0 +1,533 @@
+/*
+ * viz-3d -- Real Three.js ambient solar horizon & interactive 3D attendance orbital health model.
+ * Strictly obeys Campus OS Spatial Frosted Glass & WCAG AA >= 4.5:1 guardrails.
+ */
+
+/* ---------- 1. Ambient Solar Sky Horizon (Fixed z-index: 0 behind all UI) ---------- */
+
+.v3d-solar-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.v3d-solar-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Static CSS ambient radial gradient fallback (reduced motion / 3D disabled / no WebGL) */
+.v3d-solar-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  transition-property: opacity, background;
+  transition-duration: 320ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v3d-solar-fallback[data-theme='light'][data-solar-mood='morning'] {
+  background:
+    radial-gradient(62% 48% at 22% 14%, oklch(0.88 0.11 78 / 0.42), transparent 70%),
+    radial-gradient(75% 42% at 78% 84%, oklch(0.91 0.06 62 / 0.34), transparent 72%);
+}
+
+.v3d-solar-fallback[data-theme='light'][data-solar-mood='midday'] {
+  background:
+    radial-gradient(60% 46% at 52% 10%, oklch(0.92 0.07 95 / 0.42), transparent 68%),
+    radial-gradient(70% 45% at 84% 78%, oklch(0.88 0.06 185 / 0.28), transparent 72%);
+}
+
+.v3d-solar-fallback[data-theme='light'][data-solar-mood='dusk'] {
+  background:
+    radial-gradient(64% 48% at 78% 18%, oklch(0.83 0.12 48 / 0.38), transparent 68%),
+    radial-gradient(76% 46% at 24% 82%, oklch(0.86 0.09 72 / 0.3), transparent 72%);
+}
+
+.v3d-solar-fallback[data-theme='light'][data-solar-mood='night'] {
+  background:
+    radial-gradient(58% 44% at 76% 16%, oklch(0.84 0.05 255 / 0.28), transparent 68%),
+    radial-gradient(74% 46% at 22% 84%, oklch(0.87 0.04 220 / 0.24), transparent 74%);
+}
+
+.v3d-solar-fallback[data-theme='dark'][data-solar-mood='morning'] {
+  background:
+    radial-gradient(60% 48% at 22% 14%, oklch(0.56 0.14 72 / 0.28), transparent 68%),
+    radial-gradient(72% 46% at 80% 86%, oklch(0.42 0.09 55 / 0.24), transparent 72%);
+}
+
+.v3d-solar-fallback[data-theme='dark'][data-solar-mood='midday'] {
+  background:
+    radial-gradient(58% 46% at 50% 12%, oklch(0.54 0.08 188 / 0.24), transparent 68%),
+    radial-gradient(70% 44% at 84% 82%, oklch(0.5 0.09 82 / 0.2), transparent 72%);
+}
+
+.v3d-solar-fallback[data-theme='dark'][data-solar-mood='dusk'] {
+  background:
+    radial-gradient(62% 48% at 78% 18%, oklch(0.54 0.14 42 / 0.32), transparent 68%),
+    radial-gradient(74% 46% at 20% 84%, oklch(0.4 0.09 62 / 0.24), transparent 72%);
+}
+
+.v3d-solar-fallback[data-theme='dark'][data-solar-mood='night'] {
+  background:
+    radial-gradient(56% 44% at 76% 16%, oklch(0.48 0.1 258 / 0.28), transparent 68%),
+    radial-gradient(72% 48% at 24% 86%, oklch(0.36 0.07 235 / 0.24), transparent 74%);
+}
+
+/* ---------- 2. Interactive 3D Attendance Orbital Health Model ---------- */
+
+.v3d-orbital {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.v3d-orbital__frame {
+  position: relative;
+  height: 350px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card, 18px);
+  background: var(--glass-bg, oklch(0.99 0.008 85 / 0.72));
+  border: 1px solid var(--glass-border, oklch(0.245 0.022 60 / 0.12));
+  box-shadow: var(--glass-rim, inset 0 1px 0 oklch(1 0 0 / 0.65)),
+    var(--shadow-ambient, 0 12px 32px -12px oklch(0.22 0.02 60 / 0.12));
+  -webkit-backdrop-filter: var(--glass-blur, blur(14px) saturate(160%));
+  backdrop-filter: var(--glass-blur, blur(14px) saturate(160%));
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .v3d-orbital__frame {
+    background: var(--surface, oklch(0.985 0.008 85));
+  }
+}
+
+.v3d-orbital__viewport {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.v3d-orbital__viewport[data-dragging='true'] {
+  cursor: grabbing;
+}
+
+.v3d-orbital__viewport[data-hovering='true'] {
+  cursor: pointer;
+}
+
+.v3d-orbital__viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Frosted HUD controls & readouts (always scrim-backed for WCAG AA >= 4.5:1) */
+.v3d-orbital__top-hud {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.v3d-orbital__badge,
+.v3d-orbital__controls {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--glass-bg-elevated, oklch(0.995 0.006 85 / 0.88));
+  border: 1px solid var(--glass-border, oklch(0.245 0.022 60 / 0.14));
+  color: var(--ink, oklch(0.245 0.022 60));
+  font-size: 0.72rem;
+  font-weight: 600;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.v3d-orbital__controls {
+  padding: 0.2rem;
+  gap: 0.2rem;
+}
+
+.v3d-orbital__ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.8rem;
+  height: 1.8rem;
+  padding: 0 0.45rem;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--ink, oklch(0.245 0.022 60));
+  font-family: var(--font-mono, monospace);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition-property: background-color;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v3d-orbital__ctrl-btn:hover {
+  background: var(--surface-sunk, oklch(0.93 0.015 82));
+}
+
+.v3d-orbital__ctrl-btn:focus-visible {
+  outline: 2px solid var(--focus, oklch(0.58 0.14 55));
+  outline-offset: 2px;
+}
+
+.v3d-orbital__readout {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
+  background: var(--glass-bg-elevated, oklch(0.995 0.006 85 / 0.9));
+  border: 1px solid var(--glass-border, oklch(0.245 0.022 60 / 0.14));
+  color: var(--ink, oklch(0.245 0.022 60));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  z-index: 2;
+}
+
+.v3d-orbital__readout-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.v3d-orbital__readout-code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted, oklch(0.45 0.022 65));
+}
+
+.v3d-orbital__readout-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink, oklch(0.245 0.022 60));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(20rem, 62vw);
+}
+
+.v3d-orbital__readout-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.v3d-orbital__pct {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.v3d-orbital__metric {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  color: var(--ink-muted, oklch(0.45 0.022 65));
+}
+
+.v3d-risk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.52rem;
+  border-radius: var(--radius-pill, 999px);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.v3d-risk-pill[data-band='Safe'] {
+  background: var(--live-soft, oklch(0.93 0.045 155));
+  color: var(--live-ink, oklch(0.32 0.09 155));
+}
+
+.v3d-risk-pill[data-band='Borderline'] {
+  background: var(--shifted-soft, oklch(0.93 0.06 82));
+  color: var(--shifted-ink, oklch(0.38 0.09 65));
+}
+
+.v3d-risk-pill[data-band='Danger'] {
+  background: var(--cancelled-soft, oklch(0.93 0.04 28));
+  color: var(--cancelled-ink, oklch(0.38 0.13 28));
+}
+
+/* Accessible subject pill selector bar underneath the 3D/2D canvas */
+.v3d-orbital__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.v3d-orbital__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--glass-bg, oklch(0.99 0.008 85 / 0.72));
+  border: 1px solid var(--glass-border, oklch(0.245 0.022 60 / 0.14));
+  color: var(--ink, oklch(0.245 0.022 60));
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition-property: background-color, border-color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v3d-orbital__pill:hover {
+  background: var(--glass-bg-elevated, oklch(0.995 0.006 85 / 0.88));
+}
+
+.v3d-orbital__pill[data-selected='true'] {
+  background: var(--glass-bg-elevated, oklch(0.995 0.006 85 / 0.94));
+  border-color: var(--focus, oklch(0.58 0.14 55));
+  box-shadow: 0 0 0 1px var(--focus, oklch(0.58 0.14 55));
+}
+
+.v3d-orbital__pill:focus-visible {
+  outline: 2px solid var(--focus, oklch(0.58 0.14 55));
+  outline-offset: 2px;
+}
+
+.v3d-orbital__pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.v3d-orbital__pill-dot[data-band='Safe'] {
+  background: var(--live, oklch(0.56 0.135 155));
+}
+
+.v3d-orbital__pill-dot[data-band='Borderline'] {
+  background: var(--shifted, oklch(0.66 0.14 72));
+}
+
+.v3d-orbital__pill-dot[data-band='Danger'] {
+  background: var(--cancelled, oklch(0.54 0.17 28));
+}
+
+.v3d-orbital__pill-pct {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  color: var(--ink-muted, oklch(0.45 0.022 65));
+}
+
+/* ---------- 3. Crisp 2D Interactive Fallback Chart ---------- */
+
+.v3d-fallback-chart {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.1rem 1.15rem;
+  border-radius: var(--radius-card, 18px);
+  background: var(--glass-bg, oklch(0.99 0.008 85 / 0.78));
+  border: 1px solid var(--glass-border, oklch(0.245 0.022 60 / 0.12));
+  box-shadow: var(--glass-rim, inset 0 1px 0 oklch(1 0 0 / 0.65)),
+    var(--shadow-ambient, 0 12px 32px -12px oklch(0.22 0.02 60 / 0.12));
+  -webkit-backdrop-filter: var(--glass-blur, blur(14px) saturate(160%));
+  backdrop-filter: var(--glass-blur, blur(14px) saturate(160%));
+}
+
+.v3d-fallback-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.v3d-fallback-chart__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--ink, oklch(0.245 0.022 60));
+}
+
+.v3d-fallback-chart__sub {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  color: var(--ink-muted, oklch(0.45 0.022 65));
+}
+
+.v3d-fallback-bars {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.4rem, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  height: 11.5rem;
+  padding: 1.25rem 0.5rem 0.25rem;
+}
+
+.v3d-fallback-threshold {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed var(--shifted, oklch(0.66 0.14 72));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.v3d-fallback-threshold__tag {
+  position: absolute;
+  right: 0.25rem;
+  top: -1.15rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--shifted-soft, oklch(0.93 0.06 82));
+  color: var(--shifted-ink, oklch(0.38 0.09 65));
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.66rem;
+  font-weight: 650;
+}
+
+.v3d-fallback-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink, oklch(0.245 0.022 60));
+  cursor: pointer;
+  z-index: 2;
+  transition-property: background-color, border-color;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v3d-fallback-col:hover {
+  background: color-mix(in oklch, var(--ink) 5%, transparent);
+}
+
+.v3d-fallback-col[data-selected='true'] {
+  background: var(--surface-sunk, oklch(0.932 0.015 82));
+  border-color: var(--focus, oklch(0.58 0.14 55));
+}
+
+.v3d-fallback-col:focus-visible {
+  outline: 2px solid var(--focus, oklch(0.58 0.14 55));
+  outline-offset: 2px;
+}
+
+.v3d-fallback-col__pct {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.v3d-fallback-col__track {
+  position: relative;
+  width: min(2.4rem, 100%);
+  height: 7.2rem;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--ink) 7%, transparent);
+  overflow: hidden;
+}
+
+.v3d-fallback-col__fill {
+  width: 100%;
+  border-radius: 10px;
+  transition-property: height;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v3d-fallback-col__fill[data-band='Safe'] {
+  background: var(--live, oklch(0.56 0.135 155));
+}
+
+.v3d-fallback-col__fill[data-band='Borderline'] {
+  background: var(--shifted, oklch(0.66 0.14 72));
+}
+
+.v3d-fallback-col__fill[data-band='Danger'] {
+  background: var(--cancelled, oklch(0.54 0.17 28));
+}
+
+.v3d-fallback-col__code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-muted, oklch(0.45 0.022 65));
+}
+
+.v3d-empty {
+  padding: 1.5rem 1.25rem;
+  border-radius: var(--radius-card, 18px);
+  background: var(--glass-bg, oklch(0.99 0.008 85 / 0.75));
+  border: 1px solid var(--glass-border, oklch(0.245 0.022 60 / 0.12));
+  color: var(--ink-muted, oklch(0.45 0.022 65));
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .v3d-orbital__frame {
+    height: 320px;
+  }
+
+  .v3d-orbital__badge {
+    font-size: 0.68rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v3d-solar-fallback,
+  .v3d-orbital__pill,
+  .v3d-orbital__ctrl-btn,
+  .v3d-fallback-col,
+  .v3d-fallback-col__fill {
+    transition-duration: 0.01ms;
+  }
+}

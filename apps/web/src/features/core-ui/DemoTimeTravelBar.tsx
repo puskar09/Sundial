@@ -1,5 +1,6 @@
-import { Clock, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronUp, Clock, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ROLE_LABEL,
   TIME_PRESETS,
@@ -18,6 +19,7 @@ export interface DemoTimeTravelBarProps {
   onChangeClock: (clock: SimulatedClock | null) => void;
   onResetDemo: () => void;
   onExitPresentation: () => void;
+  defaultExpanded?: boolean;
 }
 
 const ROLES: ReadonlyArray<UserRole> = ['student', 'cr', 'teacher', 'admin'];
@@ -31,129 +33,206 @@ export function DemoTimeTravelBar({
   onChangeClock,
   onResetDemo,
   onExitPresentation,
+  defaultExpanded = false,
 }: DemoTimeTravelBarProps) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [customTime, setCustomTime] = useState(simClock?.time ?? '10:42');
+  const anchorRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (simClock?.time) setCustomTime(simClock.time);
+  }, [simClock?.time]);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const onPointerDown = (e: PointerEvent) => {
+      if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) {
+        setExpanded(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [expanded]);
+
+  const timePill = simClock ? simClock.time : 'Real';
 
   return (
     <aside
+      ref={anchorRef}
+      className="cui-demo-anchor"
       aria-label="Presentation mode controls"
-      style={{
-        background: 'var(--surface-sunk)',
-        borderBottom: '1px solid var(--line)',
-        padding: '0.45rem 1rem',
-      }}
     >
-      <div
-        style={{
-          maxWidth: '84rem',
-          margin: '0 auto',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.6rem',
-        }}
-      >
-        {/* Role switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
-          <span className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-            <SlidersHorizontal size={12} aria-hidden />
-            Demo
-          </span>
-          <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.25rem' }} role="group" aria-label="Switch demo role">
-            {ROLES.map((r) => (
-              <button
-                key={r}
-                type="button"
-                disabled={busy}
-                aria-pressed={currentRole === r}
-                className={`btn btn-sm ${currentRole === r ? 'btn-primary' : ''}`}
-                onClick={() => onSwitchRole(r)}
-              >
-                {ROLE_LABEL[r]}
-              </button>
-            ))}
-          </div>
-          <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-            {userName}
-          </span>
-        </div>
-
-        {/* Time-travel scrubber + reset */}
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
-          <span className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-            <Clock size={12} aria-hidden />
-            Time
-          </span>
-          <button
-            type="button"
-            disabled={busy}
-            aria-pressed={simClock === null}
-            className={`btn btn-sm ${simClock === null ? 'btn-primary' : ''}`}
-            onClick={() => onChangeClock(null)}
+      <AnimatePresence>
+        {expanded ? (
+          <motion.div
+            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="glass-panel-elevated cui-demo-popover"
+            role="dialog"
+            aria-label="Demo and time-travel controls"
           >
-            Real
-          </button>
-          {TIME_PRESETS.map((p) => {
-            const active = simClock?.time === p.time;
-            return (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <div>
+                <p className="eyebrow">Presentation Mode</p>
+                <p className="mono" style={{ fontSize: '0.78rem', color: 'var(--ink)', fontWeight: 600, marginTop: '0.1rem' }}>
+                  {userName}
+                </p>
+              </div>
               <button
-                key={p.time}
+                type="button"
+                className="btn btn-sm btn-quiet btn-icon"
+                onClick={() => setExpanded(false)}
+                aria-label="Collapse demo controls"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gap: '0.4rem' }}>
+              <span className="eyebrow">Switch Role</span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.35rem' }} role="group" aria-label="Switch demo role">
+                {ROLES.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={currentRole === r}
+                    className={`btn btn-sm ${currentRole === r ? 'btn-primary' : ''}`}
+                    onClick={() => onSwitchRole(r)}
+                  >
+                    {ROLE_LABEL[r]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: '0.4rem' }}>
+              <span className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <Clock size={11} aria-hidden />
+                Time Travel
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={simClock === null}
+                  className={`btn btn-sm ${simClock === null ? 'btn-primary' : ''}`}
+                  onClick={() => onChangeClock(null)}
+                >
+                  Real
+                </button>
+                {TIME_PRESETS.map((p) => {
+                  const active = simClock?.time === p.time;
+                  return (
+                    <button
+                      key={p.time}
+                      type="button"
+                      disabled={busy}
+                      title={p.hint}
+                      aria-pressed={active}
+                      className={`btn btn-sm mono ${active ? 'btn-primary' : ''}`}
+                      onClick={() => {
+                        setCustomTime(p.time);
+                        onChangeClock(buildSimulatedClock(p.time, simClock?.date ?? demoDate()));
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.15rem' }}>
+                <label className="sr-only" htmlFor="demo-custom-time">
+                  Simulated time
+                </label>
+                <input
+                  id="demo-custom-time"
+                  type="time"
+                  className="field mono"
+                  style={{ width: '8.5rem', minHeight: '2rem', padding: '0 0.55rem', fontSize: '0.8rem' }}
+                  value={customTime}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setCustomTime(v);
+                    if (/^\d{2}:\d{2}$/.test(v)) {
+                      onChangeClock(buildSimulatedClock(v, simClock?.date ?? demoDate()));
+                    }
+                  }}
+                />
+                <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                  {simClock ? simClock.date : 'Live clock'}
+                </span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+                paddingTop: '0.5rem',
+                borderTop: '1px solid var(--glass-border)',
+              }}
+            >
+              <button
                 type="button"
                 disabled={busy}
-                title={p.hint}
-                aria-pressed={active}
-                className={`btn btn-sm mono ${active ? 'btn-primary' : ''}`}
+                className="btn btn-sm"
+                onClick={onResetDemo}
+                title="Restore seeded database state"
+              >
+                <RotateCcw size={13} aria-hidden />
+                Reset DB
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-quiet"
                 onClick={() => {
-                  setCustomTime(p.time);
-                  onChangeClock(buildSimulatedClock(p.time, simClock?.date ?? demoDate()));
+                  setExpanded(false);
+                  onExitPresentation();
                 }}
               >
-                {p.label}
+                Hide Demo
               </button>
-            );
-          })}
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
-          <label className="sr-only" htmlFor="demo-custom-time">
-            Simulated time
-          </label>
-          <input
-            id="demo-custom-time"
-            type="time"
-            className="field mono"
-            style={{ width: '8.25rem', minHeight: '1.85rem', padding: '0 0.5rem', fontSize: '0.78rem' }}
-            value={customTime}
-            onChange={(e) => {
-              const v = e.target.value;
-              setCustomTime(v);
-              if (/^\d{2}:\d{2}$/.test(v)) {
-                onChangeClock(buildSimulatedClock(v, simClock?.date ?? demoDate()));
-              }
-            }}
-          />
-
-          <button
-            type="button"
-            disabled={busy}
-            className="btn btn-sm"
-            onClick={onResetDemo}
-            title="Restore seeded database state"
-          >
-            <RotateCcw size={13} aria-hidden />
-            Reset DB
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-sm btn-quiet"
-            onClick={onExitPresentation}
-            title="Hide Presentation Mode bar and use real clock"
-          >
-            <X size={13} aria-hidden />
-            Off
-          </button>
-        </div>
-      </div>
+      <button
+        type="button"
+        className="cui-demo-pill"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((v) => !v)}
+        title="Toggle Demo Role & Time-Travel controls"
+      >
+        <SlidersHorizontal size={13} aria-hidden style={{ color: 'var(--brand)' }} />
+        <span>{ROLE_LABEL[currentRole]}</span>
+        <span aria-hidden style={{ color: 'var(--ink-faint)' }}>·</span>
+        <span className="mono tnum">{timePill}</span>
+        <span aria-hidden style={{ color: 'var(--ink-faint)' }}>·</span>
+        <span style={{ color: 'var(--brand)' }}>Demo</span>
+        <ChevronUp
+          size={13}
+          aria-hidden
+          style={{
+            transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+            transitionProperty: 'transform',
+            transitionDuration: '160ms',
+          }}
+        />
+      </button>
     </aside>
   );
 }

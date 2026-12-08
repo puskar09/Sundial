@@ -1,9 +1,9 @@
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { OdometerCounter } from './OdometerCounter';
 import { TiltedSubjectCard } from './TiltedSubjectCard';
-import { M3_SPRINGS, m3Transition, type SlotStatus } from './springs';
+import { M3_SPRINGS, m3Transition, useEffectiveReducedMotion, type SlotStatus } from './springs';
 import './motion-3d.css';
 
 export interface ResolvedDaySlotItem {
@@ -34,8 +34,9 @@ export interface NowNextDepthDeckProps {
 }
 
 const REMAINING: ReadonlySet<SlotStatus> = new Set<SlotStatus>(['live', 'upcoming', 'shifted']);
-const VISIBLE_DEPTH = 2;
-const SWIPE_PX = 48;
+/** On desktop, show only immediate flanking cards so every visible card fits unclipped inside the stage. */
+const DESKTOP_VISIBLE_DEPTH = 1;
+const SWIPE_PX = 44;
 
 function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
@@ -48,8 +49,27 @@ function pickDefaultId(sorted: ResolvedDaySlotItem[]): string | null {
   return next?.slotId ?? sorted[0]?.slotId ?? null;
 }
 
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(max-width: 767px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  return isMobile;
+}
+
 export function NowNextDepthDeck({ slots, sectionCode, currentTimeLabel, onSelectSlot, onActionClick }: NowNextDepthDeckProps) {
-  const reduced = useReducedMotion() ?? false;
+  const reduced = useEffectiveReducedMotion();
+  const isMobile = useIsMobileViewport();
   const sorted = useMemo(
     () => [...slots].sort((a, b) => a.startTime.localeCompare(b.startTime) || a.slotId.localeCompare(b.slotId)),
     [slots],
@@ -58,6 +78,8 @@ export function NowNextDepthDeck({ slots, sectionCode, currentTimeLabel, onSelec
   const defaultId = pickDefaultId(sorted);
 
   const [focusedId, setFocusedId] = useState<string | null>(defaultId);
+  const [slideDir, setSlideDir] = useState<number>(1);
+
   // Follow the day as it moves on (live slot changes / realtime updates), but never strand focus on a deleted slot.
   useEffect(() => {
     setFocusedId(defaultId);
@@ -69,10 +91,13 @@ export function NowNextDepthDeck({ slots, sectionCode, currentTimeLabel, onSelec
 
   const go = useCallback(
     (target: number) => {
-      const next = sorted[clamp(target, 0, sorted.length - 1)];
-      if (next) setFocusedId(next.slotId);
+      const clamped = clamp(target, 0, sorted.length - 1);
+      const next = sorted[clamped];
+      if (!next) return;
+      setSlideDir(clamped >= focusedIndex ? 1 : -1);
+      setFocusedId(next.slotId);
     },
-    [sorted],
+    [sorted, focusedIndex],
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -92,10 +117,10 @@ export function NowNextDepthDeck({ slots, sectionCode, currentTimeLabel, onSelec
   };
 
   // Swipe support (pointer based; touch-action: pan-y keeps vertical scroll native).
-  const swipe = useRef<{ x: number; moved: boolean } | null>(null);
+  const swipe = useRef<{ x: number } | null>(null);
   const suppressClick = useRef(false);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    swipe.current = { x: event.clientX, moved: false };
+    swipe.current = { x: event.clientX };
     suppressClick.current = false;
   };
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
@@ -130,6 +155,7 @@ export function NowNextDepthDeck({ slots, sectionCode, currentTimeLabel, onSelec
   return (
     <section
       className="m3d-deck"
+      data-deck-mode={isMobile ? 'mobile' : 'desktop'}
       aria-roledescription="carousel"
       aria-label={`Now and up next for ${sectionCode}`}
       onKeyDown={onKeyDown}
@@ -160,72 +186,128 @@ export function NowNextDepthDeck({ slots, sectionCode, currentTimeLabel, onSelec
         </div>
       </DeckHeader>
 
-      <div
-        className="m3d-deck__stage"
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          swipe.current = null;
-        }}
-        onClickCapture={(event) => {
-          if (suppressClick.current) {
-            suppressClick.current = false;
-            event.stopPropagation();
-          }
-        }}
-      >
-        {sorted.map((slot, index) => {
-          const offset = index - focusedIndex;
-          const distance = Math.abs(offset);
-          const isFocus = offset === 0;
-          const hidden = distance > VISIBLE_DEPTH;
-          const target = {
-            x: `${offset * 58}%`,
-            z: -distance * 90,
-            scale: 1 - distance * 0.08,
-            rotateY: reduced ? 0 : clamp(-offset, -1, 1) * 14,
-            opacity: hidden ? 0 : isFocus ? 1 : Math.max(0.28, 0.72 - (distance - 1) * 0.3),
-          };
-          return (
-            <motion.div
-              key={slot.slotId}
-              className="m3d-deck__item"
-              style={{ zIndex: 10 - distance, pointerEvents: hidden ? 'none' : 'auto' }}
-              initial={false}
-              animate={target}
-              transition={m3Transition(reduced, M3_SPRINGS.spatial)}
-              aria-hidden={hidden || undefined}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${index + 1} of ${sorted.length}`}
-            >
-              <TiltedSubjectCard
-                id={slot.slotId}
-                subjectCode={slot.subjectCode}
-                subjectName={slot.subjectName}
-                startTime={slot.startTime}
-                endTime={slot.endTime}
-                room={slot.room}
-                teacherName={slot.teacherName}
-                labBatch={slot.labBatch}
-                status={slot.status}
-                overrideBadge={slot.overrideBadge}
-                overrideReason={slot.overrideReason}
-                overrideNote={slot.overrideNote}
-                accentToken={slot.accentToken}
-                isSelected={isFocus}
-                disableTilt={!isFocus}
-                tabIndex={isFocus && !hidden ? 0 : -1}
-                onClick={() => {
-                  if (isFocus) onSelectSlot?.(slot);
-                  else setFocusedId(slot.slotId);
-                }}
-                actionSlot={isFocus ? <FocusFooter slot={slot} onActionClick={onActionClick} reduced={reduced} /> : undefined}
-              />
-            </motion.div>
-          );
-        })}
-      </div>
+      {isMobile ? (
+        <div
+          className="m3d-deck__mobile-stage"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            swipe.current = null;
+          }}
+          onClickCapture={(event) => {
+            if (suppressClick.current) {
+              suppressClick.current = false;
+              event.stopPropagation();
+            }
+          }}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            {focused ? (
+              <motion.div
+                key={focused.slotId}
+                className="m3d-deck__mobile-slide"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, x: slideDir * 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, x: -slideDir * 24 }}
+                transition={m3Transition(reduced, M3_SPRINGS.snap)}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${focusedIndex + 1} of ${sorted.length}`}
+              >
+                <TiltedSubjectCard
+                  id={focused.slotId}
+                  subjectCode={focused.subjectCode}
+                  subjectName={focused.subjectName}
+                  startTime={focused.startTime}
+                  endTime={focused.endTime}
+                  room={focused.room}
+                  teacherName={focused.teacherName}
+                  labBatch={focused.labBatch}
+                  status={focused.status}
+                  overrideBadge={focused.overrideBadge}
+                  overrideReason={focused.overrideReason}
+                  overrideNote={focused.overrideNote}
+                  accentToken={focused.accentToken}
+                  isSelected
+                  disableTilt
+                  tabIndex={0}
+                  onClick={() => onSelectSlot?.(focused)}
+                  actionSlot={<FocusFooter slot={focused} onActionClick={onActionClick} reduced={reduced} />}
+                />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+      ) : (
+        <div
+          className="m3d-deck__stage"
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            swipe.current = null;
+          }}
+          onClickCapture={(event) => {
+            if (suppressClick.current) {
+              suppressClick.current = false;
+              event.stopPropagation();
+            }
+          }}
+        >
+          {sorted.map((slot, index) => {
+            const offset = index - focusedIndex;
+            const distance = Math.abs(offset);
+            const isFocus = offset === 0;
+            const hidden = distance > DESKTOP_VISIBLE_DEPTH;
+            if (hidden) return null;
+
+            const target = {
+              x: `${offset * 76}%`,
+              z: -distance * 105,
+              scale: 1 - distance * 0.11,
+              rotateY: reduced ? 0 : clamp(-offset, -1, 1) * 14,
+              opacity: isFocus ? 1 : 0.56,
+            };
+            return (
+              <motion.div
+                key={slot.slotId}
+                className="m3d-deck__item"
+                data-focus={isFocus ? 'true' : 'false'}
+                style={{ zIndex: 10 - distance }}
+                initial={false}
+                animate={target}
+                transition={m3Transition(reduced, M3_SPRINGS.spatial)}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${index + 1} of ${sorted.length}`}
+              >
+                <TiltedSubjectCard
+                  id={slot.slotId}
+                  subjectCode={slot.subjectCode}
+                  subjectName={slot.subjectName}
+                  startTime={slot.startTime}
+                  endTime={slot.endTime}
+                  room={slot.room}
+                  teacherName={slot.teacherName}
+                  labBatch={slot.labBatch}
+                  status={slot.status}
+                  overrideBadge={slot.overrideBadge}
+                  overrideReason={slot.overrideReason}
+                  overrideNote={slot.overrideNote}
+                  accentToken={slot.accentToken}
+                  isSelected={isFocus}
+                  disableTilt={!isFocus}
+                  tabIndex={isFocus ? 0 : -1}
+                  onClick={() => {
+                    if (isFocus) onSelectSlot?.(slot);
+                    else go(index);
+                  }}
+                  actionSlot={isFocus ? <FocusFooter slot={slot} onActionClick={onActionClick} reduced={reduced} /> : undefined}
+                />
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
 
       <ol className="m3d-deck__dots" aria-label="Day schedule">
         {sorted.map((slot, index) => (

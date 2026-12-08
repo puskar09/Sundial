@@ -1,3 +1,4 @@
+export { AppShellNav, type AppShellNavProps } from './AppShellNav';
 export { CrudUndoDrawer, type CrudUndoDrawerProps } from './CrudUndoDrawer';
 export { DemoTimeTravelBar, type DemoTimeTravelBarProps } from './DemoTimeTravelBar';
 export { OnboardingModal, type OnboardingModalProps } from './OnboardingModal';
