@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @smart-timetable/shared build && pnpm --filter @smart-timetable/server build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @smart-timetable/shared build && pnpm --filter @smart-timetable/server build
     startCommand: node apps/server/dist/index.js
     healthCheckPath: /api/health
     envVars:

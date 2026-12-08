@@ -1,7 +1,7 @@
-import { Lock, LogIn, Moon, ShieldCheck, Sparkles, Sun, UserCheck, Users } from 'lucide-react';
+import { Lock, LogIn, Moon, ShieldCheck, Sparkles, Sun, UserCheck, UserPlus, Users } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useState, type FormEvent } from 'react';
-import { api } from '../../lib/api';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { api, type PublicSectionOption } from '../../lib/api';
 import { ROLE_LABEL, errorMessage, type UserDTO, type UserRole } from '../../lib/types';
 import { SundialMark } from './SundialMark';
 
@@ -51,13 +51,59 @@ const ROLE_ICON: Record<UserRole, typeof Users> = {
   admin: Lock,
 };
 
+type EntryMode = 'demo' | 'credentials' | 'signup';
+
 export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme }: RoleEntryWallProps) {
-  const [mode, setMode] = useState<'demo' | 'credentials'>(demoMode ? 'demo' : 'credentials');
+  const [mode, setMode] = useState<EntryMode>(demoMode ? 'demo' : 'credentials');
   const [busyRole, setBusyRole] = useState<UserRole | null>(null);
   const [handle, setHandle] = useState('puskar.mishra@campus.edu');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Sign-up state
+  const [sections, setSections] = useState<PublicSectionOption[]>([]);
+  const [signupName, setSignupName] = useState('');
+  const [signupHandle, setSignupHandle] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupConfirm, setSignupConfirm] = useState('');
+  const [signupRole, setSignupRole] = useState<'student' | 'teacher'>('student');
+  const [signupSectionId, setSignupSectionId] = useState('');
+  const [signupBatch, setSignupBatch] = useState('B1');
+  const [signupRoll, setSignupRoll] = useState('');
+
+  useEffect(() => {
+    if (mode !== 'signup' || sections.length > 0) return undefined;
+    let cancelled = false;
+    api
+      .publicSections()
+      .then((res) => {
+        if (cancelled) return;
+        setSections(res.sections);
+        const preferred =
+          res.sections.find((s) => s.code === 'AIMLB') ?? res.sections[0] ?? null;
+        if (preferred) {
+          setSignupSectionId(preferred.id);
+          setSignupBatch(preferred.batches[0] ?? 'ALL');
+        }
+      })
+      .catch(() => {
+        // fallback: server assigns default section if list failed to load
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, sections.length]);
+
+  const activeSignupSection = useMemo(
+    () => sections.find((s) => s.id === signupSectionId) ?? null,
+    [sections, signupSectionId],
+  );
+
+  function switchMode(next: EntryMode) {
+    setError(null);
+    setMode(next);
+  }
 
   async function enterDemo(role: UserRole) {
     setError(null);
@@ -78,6 +124,38 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
     setSubmitting(true);
     try {
       const res = await api.enter({ email_or_handle: handle.trim(), password });
+      onAuthenticated({ token: res.token, user: res.user, demoMode: res.demo_mode });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function submitSignUp(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (signupPassword.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (signupPassword !== signupConfirm) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const roleToUse = demoMode ? signupRole : 'student';
+      const res = await api.register({
+        name: signupName.trim(),
+        email_or_handle: signupHandle.trim(),
+        password: signupPassword,
+        role: roleToUse,
+        section_id: roleToUse === 'student' && signupSectionId ? signupSectionId : null,
+        lab_batch: roleToUse === 'student' ? signupBatch : 'ALL',
+        roll_number: roleToUse === 'student' && signupRoll.trim() ? signupRoll.trim() : null,
+      });
+      setHandle(res.user.email_or_handle);
       onAuthenticated({ token: res.token, user: res.user, demoMode: res.demo_mode });
     } catch (err) {
       setError(errorMessage(err));
@@ -159,39 +237,51 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
               Every class, roll-call & alarm in sync.
             </h1>
             <p style={{ marginTop: '0.75rem', color: 'var(--ink-muted)', fontSize: '1rem' }}>
-              Pick a campus role for Presentation Mode, or sign in with your institutional handle.
+              {demoMode
+                ? 'Pick a campus role for Presentation Mode, sign in, or create a persistent account.'
+                : 'Sign in with your institutional credentials or create a new student account.'}
             </p>
           </div>
 
-          {demoMode ? (
-            <div
-              role="tablist"
-              aria-label="Entry mode"
-              className="glass-pill"
-              style={{ display: 'inline-flex', padding: '0.25rem', gap: '0.25rem' }}
-            >
+          <div
+            role="tablist"
+            aria-label="Entry mode"
+            className="glass-pill"
+            style={{ display: 'inline-flex', flexWrap: 'wrap', padding: '0.25rem', gap: '0.25rem' }}
+          >
+            {demoMode ? (
               <button
                 type="button"
                 role="tab"
                 aria-selected={mode === 'demo'}
                 className={`btn btn-sm ${mode === 'demo' ? 'btn-primary' : 'btn-quiet'}`}
-                onClick={() => setMode('demo')}
+                onClick={() => switchMode('demo')}
               >
                 <Sparkles size={14} aria-hidden />
                 Presentation Demo
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'credentials'}
-                className={`btn btn-sm ${mode === 'credentials' ? 'btn-primary' : 'btn-quiet'}`}
-                onClick={() => setMode('credentials')}
-              >
-                <LogIn size={14} aria-hidden />
-                Sign In
-              </button>
-            </div>
-          ) : null}
+            ) : null}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'credentials'}
+              className={`btn btn-sm ${mode === 'credentials' ? 'btn-primary' : 'btn-quiet'}`}
+              onClick={() => switchMode('credentials')}
+            >
+              <LogIn size={14} aria-hidden />
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              className={`btn btn-sm ${mode === 'signup' ? 'btn-primary' : 'btn-quiet'}`}
+              onClick={() => switchMode('signup')}
+            >
+              <UserPlus size={14} aria-hidden />
+              Sign Up
+            </button>
+          </div>
         </div>
 
         {error ? (
@@ -270,13 +360,200 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
               );
             })}
           </section>
+        ) : mode === 'signup' ? (
+          <form
+            onSubmit={submitSignUp}
+            className="glass-panel-elevated"
+            style={{ maxWidth: '32rem', width: '100%', padding: '1.6rem', display: 'grid', gap: '1rem' }}
+          >
+            <div>
+              <h2 style={{ fontSize: '1.22rem' }}>Create Sundial Account</h2>
+              <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', marginTop: '0.25rem' }}>
+                Saved securely in the database with encrypted credentials — sign back in anytime.
+              </p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))', gap: '0.85rem' }}>
+              <div>
+                <label className="label" htmlFor="signup-name">
+                  Full Name
+                </label>
+                <input
+                  id="signup-name"
+                  className="field"
+                  value={signupName}
+                  onChange={(e) => setSignupName(e.target.value)}
+                  required
+                  minLength={2}
+                  autoComplete="name"
+                  placeholder="e.g. Puskar Mishra"
+                />
+              </div>
+
+              <div>
+                <label className="label" htmlFor="signup-handle">
+                  Email or Handle
+                </label>
+                <input
+                  id="signup-handle"
+                  className="field"
+                  value={signupHandle}
+                  onChange={(e) => setSignupHandle(e.target.value)}
+                  required
+                  minLength={3}
+                  autoComplete="email"
+                  placeholder="you@campus.edu"
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))', gap: '0.85rem' }}>
+              <div>
+                <label className="label" htmlFor="signup-password">
+                  Password
+                </label>
+                <input
+                  id="signup-password"
+                  type="password"
+                  className="field"
+                  value={signupPassword}
+                  onChange={(e) => setSignupPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  placeholder="Min. 6 characters"
+                />
+              </div>
+
+              <div>
+                <label className="label" htmlFor="signup-confirm">
+                  Confirm Password
+                </label>
+                <input
+                  id="signup-confirm"
+                  type="password"
+                  className="field"
+                  value={signupConfirm}
+                  onChange={(e) => setSignupConfirm(e.target.value)}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                />
+              </div>
+            </div>
+
+            {demoMode ? (
+              <div>
+                <label className="label" htmlFor="signup-role">
+                  Account Role
+                </label>
+                <select
+                  id="signup-role"
+                  className="field"
+                  value={signupRole}
+                  onChange={(e) => setSignupRole(e.target.value as 'student' | 'teacher')}
+                >
+                  <option value="student">Student</option>
+                  <option value="teacher">Teacher / Faculty</option>
+                </select>
+              </div>
+            ) : null}
+
+            {(signupRole === 'student' || !demoMode) ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(8.5rem, 1fr))', gap: '0.85rem' }}>
+                <div>
+                  <label className="label" htmlFor="signup-section">
+                    Section
+                  </label>
+                  <select
+                    id="signup-section"
+                    className="field"
+                    value={signupSectionId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSignupSectionId(nextId);
+                      const nextSec = sections.find((s) => s.id === nextId);
+                      if (nextSec && nextSec.batches.length > 0 && !nextSec.batches.includes(signupBatch)) {
+                        setSignupBatch(nextSec.batches[0] ?? 'ALL');
+                      }
+                    }}
+                  >
+                    {sections.length === 0 ? (
+                      <option value="">Default Section</option>
+                    ) : (
+                      sections.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.code} — {s.department}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="label" htmlFor="signup-batch">
+                    Lab Batch
+                  </label>
+                  <select
+                    id="signup-batch"
+                    className="field"
+                    value={signupBatch}
+                    onChange={(e) => setSignupBatch(e.target.value)}
+                  >
+                    {(activeSignupSection?.batches ?? ['B1', 'B2']).map((b) => (
+                      <option key={b} value={b}>
+                        Batch {b}
+                      </option>
+                    ))}
+                    <option value="ALL">All Batches</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="label" htmlFor="signup-roll">
+                    Roll No. (Optional)
+                  </label>
+                  <input
+                    id="signup-roll"
+                    className="field mono"
+                    value={signupRoll}
+                    onChange={(e) => setSignupRoll(e.target.value)}
+                    placeholder="e.g. AIMLB-42"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
+              <UserPlus size={15} aria-hidden />
+              {submitting ? 'Creating account…' : 'Create Account & Sign In'}
+            </button>
+
+            <p style={{ fontSize: '0.83rem', color: 'var(--ink-muted)', textAlign: 'center' }}>
+              Already have an account?{' '}
+              <button
+                type="button"
+                className="btn btn-sm btn-quiet"
+                style={{ padding: '0 0.35rem', minHeight: 'auto', textDecoration: 'underline' }}
+                onClick={() => switchMode('credentials')}
+              >
+                Sign In
+              </button>
+            </p>
+          </form>
         ) : (
           <form
             onSubmit={enterCredentials}
             className="glass-panel-elevated"
-            style={{ maxWidth: '28rem', padding: '1.6rem', display: 'grid', gap: '1rem' }}
+            style={{ maxWidth: '28rem', width: '100%', padding: '1.6rem', display: 'grid', gap: '1rem' }}
           >
-            <h2 style={{ fontSize: '1.2rem' }}>Account Sign In</h2>
+            <div>
+              <h2 style={{ fontSize: '1.2rem' }}>Account Sign In</h2>
+              <p style={{ fontSize: '0.84rem', color: 'var(--ink-muted)', marginTop: '0.25rem' }}>
+                Use your registered email/handle and password.
+              </p>
+            </div>
             <div>
               <label className="label" htmlFor="login-handle">
                 Campus email or handle
@@ -308,6 +585,18 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
             <button type="submit" className="btn btn-primary" disabled={submitting}>
               {submitting ? 'Signing in…' : 'Sign In'}
             </button>
+
+            <p style={{ fontSize: '0.83rem', color: 'var(--ink-muted)', textAlign: 'center' }}>
+              Need a new account?{' '}
+              <button
+                type="button"
+                className="btn btn-sm btn-quiet"
+                style={{ padding: '0 0.35rem', minHeight: 'auto', textDecoration: 'underline' }}
+                onClick={() => switchMode('signup')}
+              >
+                Sign Up
+              </button>
+            </p>
           </form>
         )}
       </main>

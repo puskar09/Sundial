@@ -6,6 +6,7 @@
  * `X-Simulated-Time` (honored by the server only when DEMO_MODE=true).
  */
 import type {
+  AuthRegisterRequestSchema,
   CheckConflictsRequestSchema,
   CommitDraftRequestSchema,
   CreateAttendanceSessionRequestSchema,
@@ -164,6 +165,14 @@ export interface HealthResponse {
   demo_mode: boolean;
   current_time: string;
 }
+export interface PublicSectionOption {
+  id: string;
+  code: string;
+  department: string;
+  semester_or_grade: string;
+  batches: string[];
+}
+
 export interface AuthResponse {
   token: string;
   expires_at: string;
@@ -198,6 +207,10 @@ export const api = {
   health: () => request<HealthResponse>('/health', { token: null }),
 
   // Auth / demo
+  publicSections: () =>
+    request<{ sections: PublicSectionOption[] }>('/auth/sections', { token: null }),
+  register: (body: Input<typeof AuthRegisterRequestSchema>) =>
+    request<AuthResponse>('/auth/register', { method: 'POST', body, token: null }),
   enter: (body: { role?: UserRole; user_id?: string; email_or_handle?: string; password?: string }) =>
     request<AuthResponse>('/auth/enter', { method: 'POST', body, token: null }),
   logout: () => request<{ logged_out: boolean }>('/auth/logout', { method: 'POST' }),

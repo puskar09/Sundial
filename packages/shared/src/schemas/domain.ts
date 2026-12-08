@@ -390,6 +390,21 @@ export const AuthEnterRequestSchema = z.object({
   password: z.string().min(1).optional(),
 });
 
+export const AuthRegisterRequestSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  email_or_handle: z
+    .string()
+    .trim()
+    .min(3, 'Email or handle must be at least 3 characters')
+    .max(120),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128),
+  role: z.enum(['student', 'teacher']).default('student'),
+  section_id: z.string().min(1).nullable().optional(),
+  lab_batch: z.string().trim().min(1).max(16).default('ALL'),
+  roll_number: z.string().trim().min(1).max(32).nullable().optional(),
+  academic_mode: AcademicModeSchema.default('college'),
+});
+
 export const DemoSwitchRoleRequestSchema = z.object({
   role: UserRoleSchema.optional(),
   user_id: z.string().min(1).optional(),

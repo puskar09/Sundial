@@ -1,18 +1,20 @@
 import {
   AuthEnterRequestSchema,
+  AuthRegisterRequestSchema,
+  DEFAULT_USER_PREFERENCES,
   DemoSwitchRoleRequestSchema,
   UpdateMyPreferencesRequestSchema,
   type UserRole,
 } from '@smart-timetable/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDatabase } from '../db/client.js';
 import { authSessions, sections, userCredentials, users, type UserRow } from '../db/schema.js';
 import { resetAndSeedDatabase, SEED_IDS } from '../db/seed.js';
 import { requireAuth, type AppEnv } from '../middleware/context.js';
-import { generateSecureToken, verifyPassword } from '../services/crypto.js';
+import { createId, generateSecureToken, hashPassword, verifyPassword } from '../services/crypto.js';
 import { isValidSectionBatch } from '../services/rbac.js';
-import { parseUserPreferences, serializeUser } from '../services/serializers.js';
+import { parseJsonArray, parseUserPreferences, serializeUser } from '../services/serializers.js';
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -81,6 +83,120 @@ async function createSessionForUser(
   return { token, expires_at: expires.toISOString() };
 }
 
+authRoutes.get('/auth/sections', async (c) => {
+  const db = c.get('db');
+  const rows = await db.select().from(sections).where(eq(sections.is_deleted, false));
+  return c.json({
+    sections: rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      department: r.department,
+      semester_or_grade: r.semester_or_grade,
+      batches: parseJsonArray<string>(r.batches_json, ['B1', 'B2']),
+    })),
+  });
+});
+
+authRoutes.post('/auth/register', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = AuthRegisterRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid sign-up details', details: parsed.error.flatten() }, 400);
+  }
+
+  const db = c.get('db');
+  const config = c.get('config');
+  const data = parsed.data;
+
+  if (!config.demoMode && data.role !== 'student') {
+    return c.json(
+      { error: 'Self-registration is restricted to student accounts in production mode' },
+      403,
+    );
+  }
+
+  const normalizedHandle = data.email_or_handle.trim().toLowerCase();
+  const existing = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        sql`lower(${users.email_or_handle}) = ${normalizedHandle}`,
+        eq(users.is_deleted, false),
+      ),
+    )
+    .limit(1);
+
+  if (existing[0]) {
+    return c.json({ error: 'An account with this email or handle already exists' }, 409);
+  }
+
+  let sectionId: string | null = data.role === 'teacher' ? null : (data.section_id ?? null);
+  let labBatch = data.role === 'teacher' ? 'ALL' : data.lab_batch;
+
+  if (data.role === 'student') {
+    if (!sectionId) {
+      const firstSec = await db
+        .select()
+        .from(sections)
+        .where(eq(sections.is_deleted, false))
+        .limit(1);
+      sectionId = firstSec[0]?.id ?? null;
+    }
+    if (sectionId) {
+      const secRows = await db
+        .select()
+        .from(sections)
+        .where(and(eq(sections.id, sectionId), eq(sections.is_deleted, false)))
+        .limit(1);
+      const sec = secRows[0];
+      if (!sec) {
+        return c.json({ error: `Section "${sectionId}" not found` }, 404);
+      }
+      if (!isValidSectionBatch(sec, labBatch)) {
+        labBatch = 'ALL';
+      }
+    }
+  }
+
+  const now = new Date().toISOString();
+  const newUser: UserRow = {
+    id: createId('usr'),
+    name: data.name.trim(),
+    email_or_handle: normalizedHandle,
+    role: data.role,
+    roll_number: data.role === 'student' ? (data.roll_number?.trim() || null) : null,
+    section_id: sectionId,
+    lab_batch: labBatch,
+    academic_mode: data.academic_mode,
+    preferences_json: JSON.stringify(DEFAULT_USER_PREFERENCES),
+    is_deleted: false,
+    created_at: now,
+  };
+
+  const passwordHash = await hashPassword(data.password);
+
+  await db.transaction(async (tx) => {
+    await tx.insert(users).values(newUser);
+    await tx.insert(userCredentials).values({
+      user_id: newUser.id,
+      password_hash: passwordHash,
+      updated_at: now,
+    });
+  });
+
+  const session = await createSessionForUser(db, newUser.id, config.sessionTtlHours);
+  return c.json(
+    {
+      token: session.token,
+      expires_at: session.expires_at,
+      demo_mode: config.demoMode,
+      user: serializeUser(newUser),
+    },
+    201,
+  );
+});
+
 authRoutes.post('/auth/enter', async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = AuthEnterRequestSchema.safeParse(body);
@@ -101,11 +217,15 @@ authRoutes.post('/auth/enter', async (c) => {
       );
     }
 
+    const normalizedHandle = data.email_or_handle.trim().toLowerCase();
     const userRows = await db
       .select()
       .from(users)
       .where(
-        and(eq(users.email_or_handle, data.email_or_handle), eq(users.is_deleted, false)),
+        and(
+          sql`lower(${users.email_or_handle}) = ${normalizedHandle}`,
+          eq(users.is_deleted, false),
+        ),
       )
       .limit(1);
     const user = userRows[0];
@@ -134,11 +254,15 @@ authRoutes.post('/auth/enter', async (c) => {
 
   // Demo mode: supports either password credentials OR 1-tap role/user_id entry
   if (data.email_or_handle && data.password) {
+    const normalizedHandle = data.email_or_handle.trim().toLowerCase();
     const userRows = await db
       .select()
       .from(users)
       .where(
-        and(eq(users.email_or_handle, data.email_or_handle), eq(users.is_deleted, false)),
+        and(
+          sql`lower(${users.email_or_handle}) = ${normalizedHandle}`,
+          eq(users.is_deleted, false),
+        ),
       )
       .limit(1);
     const user = userRows[0];
