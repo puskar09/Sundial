@@ -24,6 +24,7 @@ import {
   type UserDTO,
 } from '../../lib/types';
 import { getAcademicTerms, useAcademicTerms } from '../culture-school';
+import { SundialMark } from './SundialMark';
 
 export interface AppShellNavProps {
   activeTab: AppTab;
@@ -144,8 +145,8 @@ export function AppShellNav({
         <div className="shell-container">
           <nav className="cui-desktop-nav" aria-label="Primary navigation">
             <div className="cui-nav-left">
-              <span className="cui-brand-mark" aria-hidden>
-                ST
+              <span title="Sundial" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                <SundialMark size={30} />
               </span>
               <label className="sr-only" htmlFor="desktop-section-select">
                 Active {terms.section.toLowerCase()}

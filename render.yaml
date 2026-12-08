@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: sundial-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @smart-timetable/shared build && pnpm --filter @smart-timetable/server build
+    startCommand: node apps/server/dist/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DEMO_MODE
+        value: "true"
+      - key: OCR_ENABLED
+        value: "true"
+      - key: SESSION_TTL_HOURS
+        value: "168"
+      - key: SSE_TICKET_TTL_SECONDS
+        value: "60"
+      - key: SSE_HEARTBEAT_MS
+        value: "25000"
+      - key: CORS_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_AUTH_TOKEN
+        sync: false

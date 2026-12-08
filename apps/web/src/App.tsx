@@ -5,7 +5,10 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   ActiveAlarmBanner,
   AlarmsSettingsPanel,
+  OfflineStatusPill,
+  PwaInstallCard,
   playStudioChime,
+  usePwaInstall,
   useSmartAlarms,
 } from './features/alarms-pwa';
 import { AttendancePanel } from './features/attendance';
@@ -98,6 +101,7 @@ function readRealClock(): NowClock {
 }
 
 export function App() {
+  const pwa = usePwaInstall();
   const [theme, setTheme] = useState<ThemeName>(readInitialTheme);
   const [booting, setBooting] = useState(true);
   const [serverDemoMode, setServerDemoMode] = useState(true);
@@ -638,6 +642,8 @@ export function App() {
             </div>
           ) : null}
 
+          <OfflineStatusPill isOnline={pwa.isOnline} />
+
           {resolvedMood.tag ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
               <CulturalMoodChip
@@ -951,6 +957,7 @@ export function App() {
                   }
                 }}
               />
+              <PwaInstallCard pwa={pwa} />
             </div>
           ) : null}
         </main>

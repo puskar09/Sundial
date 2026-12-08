@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../lib/api';
 import { ROLE_LABEL, errorMessage, type UserDTO, type UserRole } from '../../lib/types';
+import { SundialMark } from './SundialMark';
 
 export interface RoleEntryWallProps {
   demoMode: boolean;
@@ -53,7 +54,7 @@ const ROLE_ICON: Record<UserRole, typeof Users> = {
 export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme }: RoleEntryWallProps) {
   const [mode, setMode] = useState<'demo' | 'credentials'>(demoMode ? 'demo' : 'credentials');
   const [busyRole, setBusyRole] = useState<UserRole | null>(null);
-  const [handle, setHandle] = useState('puskar.aimlb@campus.edu');
+  const [handle, setHandle] = useState('puskar.mishra@campus.edu');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,14 +113,12 @@ export function RoleEntryWall({ demoMode, onAuthenticated, theme, onToggleTheme 
             padding: '0.4rem 0.9rem 0.4rem 0.45rem',
           }}
         >
-          <span className="cui-brand-mark" aria-hidden>
-            ST
-          </span>
+          <SundialMark size={32} />
           <div>
             <p className="eyebrow" style={{ lineHeight: 1.05 }}>
               Campus OS
             </p>
-            <p style={{ fontSize: '0.88rem', fontWeight: 650 }}>Smart Timetable</p>
+            <p style={{ fontSize: '0.9rem', fontWeight: 700, letterSpacing: '-0.01em' }}>Sundial</p>
           </div>
         </div>
 

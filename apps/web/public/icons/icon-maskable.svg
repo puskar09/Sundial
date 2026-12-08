@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <radialGradient id="mBgGlow" cx="50%" cy="40%" r="68%">
+      <stop offset="0%" stop-color="#2D221B" />
+      <stop offset="58%" stop-color="#191512" />
+      <stop offset="100%" stop-color="#110E0C" />
+    </radialGradient>
+    <radialGradient id="mSolarHalo" cx="50%" cy="52%" r="36%">
+      <stop offset="0%" stop-color="#E89A52" stop-opacity="0.46" />
+      <stop offset="60%" stop-color="#C96A2B" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#C96A2B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="mSunOrb" x1="35%" y1="15%" x2="68%" y2="88%">
+      <stop offset="0%" stop-color="#FBE0AF" />
+      <stop offset="48%" stop-color="#E79B50" />
+      <stop offset="100%" stop-color="#B95823" />
+    </linearGradient>
+    <linearGradient id="mHorizonRim" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#F6D198" stop-opacity="0" />
+      <stop offset="25%" stop-color="#F6D198" stop-opacity="0.6" />
+      <stop offset="50%" stop-color="#FFF2DC" stop-opacity="0.96" />
+      <stop offset="75%" stop-color="#F6D198" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#F6D198" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="mGnomonShadow" x1="50%" y1="0%" x2="25%" y2="100%">
+      <stop offset="0%" stop-color="#E79B50" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#E79B50" stop-opacity="0.04" />
+    </linearGradient>
+    <clipPath id="mUpperSkyClip">
+      <rect x="0" y="0" width="512" height="278" />
+    </clipPath>
+  </defs>
+
+  <!-- Full-bleed safe-zone padded background for Android maskable icons -->
+  <rect width="512" height="512" fill="url(#mBgGlow)" />
+  <circle cx="256" cy="264" r="185" fill="url(#mSolarHalo)" />
+
+  <!-- Centered inner artwork well inside 80% Android safe zone -->
+  <path
+    d="M 136 278 A 120 120 0 0 1 376 278"
+    stroke="#F5D7AC"
+    stroke-opacity="0.18"
+    stroke-width="2.5"
+    stroke-linecap="round"
+  />
+  <g clip-path="url(#mUpperSkyClip)">
+    <circle cx="256" cy="278" r="82" fill="url(#mSunOrb)" />
+    <ellipse cx="242" cy="228" rx="36" ry="15" fill="#FFF7E8" fill-opacity="0.25" />
+  </g>
+  <rect x="0" y="278" width="512" height="234" fill="#181411" fill-opacity="0.9" />
+  <rect x="88" y="276.5" width="336" height="3" rx="1.5" fill="url(#mHorizonRim)" />
+
+  <path
+    d="M 146 278 A 110 110 0 0 0 366 278"
+    stroke="#F5D7AC"
+    stroke-opacity="0.2"
+    stroke-width="2"
+  />
+  <g stroke="#F3CE96" stroke-linecap="round" stroke-width="4" stroke-opacity="0.5">
+    <line x1="178" y1="322" x2="168" y2="330" />
+    <line x1="210" y1="360" x2="204" y2="371" />
+    <line x1="256" y1="374" x2="256" y2="388" stroke-opacity="0.75" />
+    <line x1="302" y1="360" x2="308" y2="371" />
+    <line x1="334" y1="322" x2="344" y2="330" />
+  </g>
+
+  <path d="M 256 278 L 201 370 L 240 380 Z" fill="url(#mGnomonShadow)" />
+  <line x1="256" y1="278" x2="206" y2="366" stroke="#F7C986" stroke-width="8.5" stroke-linecap="round" />
+  <circle cx="256" cy="278" r="10" fill="#FFF3DF" />
+  <circle cx="256" cy="278" r="4.5" fill="#B95823" />
+</svg>
