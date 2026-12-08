@@ -168,21 +168,23 @@ stateDiagram-v2
 
 ---
 
-## 5. Tactile Modern Studio Design System, 3D Craft & Anti-Slop Spec
+## 5. Warm Editorial × Spatial Frosted Glass Design System, Three.js Craft & UI Harness
 
-### 5.1 Visual Identity & Anti-Slop Guardrails
-- **Art Direction**: **Tactile Modern Studio** — Warm archival paper light mode (`oklch` neutral stone/paper surfaces with crisp ink typography and hairline borders) paired with a calibrated anodized warm-charcoal dark mode (never `#000000` neon slop).
-- **Strictly Banned**: Generic purple-to-cyan neon gradients, unreadable glassmorphism blur stacks, childish stickers/clipart, `transition: all`, uncalibrated bouncing animations, and task clutter mixed into class cells.
+### 5.1 Visual Identity, Breathing Room & Executable Harness
+- **Art Direction**: **Warm Editorial × Spatial Frosted Glass Studio** (inspired by Apple/Arc Liquid Clarity grounded in warm, adult campus tones) — airy warm-ivory light mode (`oklch`) paired with a deep warm obsidian-charcoal dark mode (never `#000000` neon slop). Primary floating panels, navigation pills/docks, modals, and focus cards use calibrated frosted glass (`backdrop-filter: blur(14–18px) saturate(160%)`) with crisp **1px luminous specular rims**, generous organic radii (`16–24px`), and soft diffused shadows.
+- **Anti-Boxiness & Responsive Shell**: Generous desktop outer gutters (`>= 40px`, centered `max-w-1240px`), open borderless week-column gutters (reserving crisp structured slot tiles *exclusively* inside the timetable schedule grid), a single slim mobile top bar (`<= 64px`) paired with a floating glass **Bottom Tab Dock**, a day-focused mobile timeline with zero clipped carousel peeks, and a **collapsible floating Demo & Time-Travel pill**.
+- **Strictly Banned**: Generic purple-to-cyan neon gradients, heavy nested hairline box soup, stacked mobile utility chrome walls, illegible unbacked text over WebGL, childish stickers/clipart, `transition: all`, and uncalibrated bouncing animations.
+- **Executable Harness Contract**: Every frontend and QA worker MUST obey [apps/web/AGENTS.md](apps/web/AGENTS.md) and load the matching lane reference from [.agents/skills/campus-ui-craft/SKILL.md](.agents/skills/campus-ui-craft/SKILL.md).
 - **Typography & Precision**: Editorial display headings + crisp humanist UI body + monospace `tabular-nums` with fixed widths on every countdown clock, attendance %, and roll number so digits never jitter.
 
 ### 5.2 All 7 Locked 3D, Motion & Cultural Craft Layers
 | Visual Layer | Exact UX Behavior | Performance & Accessibility Guardrail |
 | :--- | :--- | :--- |
-| **1. 3D Tilting & Flipping Subject Cards** | Subtle pointer/tilt parallax with soft surface sheen; clicking a boxy subject tile executes a crisp 180° 3D flip revealing Official Attendance %, Safe Bunks, Recovery Streak, and What-If controls on the back. | Pure GPU-composited `transform`/`perspective`; instant cross-fade fallback when `prefers-reduced-motion` is active. |
-| **2. Material 3 Expressive Springs & Shape Morphs** | Snappy physics springs (`140–220ms`, tightly damped) morphing tile corner radius, elevation, and badge geometry as a slot transitions `Upcoming → Live Now → Shifted / Cancelled`. | Explicit `transition-property` lists only; zero input blocking. |
-| **3. 3D Spatial "Now & Up Next" Depth Deck** | Top kinetic strip displaying today's schedule on a 3D perspective rail: active class sits forward with live progress bar; upcoming slots step cleanly into depth; swipe/click scrolls the day. | Zero per-frame React re-renders; smooth keyboard navigation. |
-| **4. Live 3D Solar Sky & Time-of-Day Horizon** | Lightweight ambient 3D orb/sky ribbon shifting illumination across campus hours (crisp sunrise 8:30 AM → clear midday → warm golden lab afternoon → calm indigo study night). | Lightweight shader/canvas capped at low GPU budget; toggleable in Settings. |
-| **5. Interactive 3D Attendance Visualization** | Rotatable 3D subject pillar / orbital health model inside the Attendance Analytics view showing safe (`≥75%`) vs. warning/danger subjects spatially. | Lazy-loaded only when opened; crisp 2D tabular fallback on low-power devices. |
+| **1. Cursor-Reactive Glass & 3D Flipping Subject Cards** | Pointer-tracked specular glass sheen (`--mx`/`--my` CSS vars, zero React re-renders) and gentle desktop hover tilt (`<= 6deg`); clicking a subject tile executes a crisp 180° 3D flip revealing Official Attendance %, Safe Bunks, Recovery Streak, and What-If controls on the back. | Fine-pointer desktop only (`@media (pointer: fine)`); pure GPU-composited `transform`/`perspective`; instant cross-fade fallback when `prefers-reduced-motion` is active. |
+| **2. Framer Motion `layoutId` & Expressive Springs** | Shared-element `layoutId` sliding pills across nav docks, day chips, and filters + snappy physics springs (`140–240ms`, tightly damped) morphing tile geometry and elevation as a slot transitions `Upcoming → Live Now → Shifted / Cancelled`. | Explicit `transition-property` lists only; zero input blocking; never `transition: all`. |
+| **3. Spatial "Now & Up Next" Focus Stage** | Airy hero focus card displaying today's active/upcoming class directly over the ambient canvas with live progress bar; swipe/click scrolls the day cleanly (full-width on mobile with zero clipped side peeks). | Zero per-frame React re-renders; smooth keyboard & swipe navigation. |
+| **4. Real Three.js Ambient Solar Sky & Horizon** | Lightweight Three.js WebGL scene fixed behind frosted glass (`z-index: 0`, `pointer-events: none`), shifting warm sunrise / clear midday / terracotta lab dusk / calm obsidian study night across campus or simulated time. | DPR capped (`<= 2`), paused when tab hidden, full WebGL `.dispose()` cleanup, toggleable in Settings with crisp static CSS fallback under `prefers-reduced-motion`. |
+| **5. Interactive Three.js 3D Attendance Visualization** | Lazy-loaded rotatable Three.js 3D subject pillar / orbital health model inside the Attendance view comparing safe (`≥75%`) vs. borderline/at-risk subjects spatially with click selection. | Lazy-loaded only when opened; crisp 2D tabular/chart fallback when 3D is toggled off or on low-power / reduced-motion devices. |
 | **6. Cultural & Campus Seasonal Mood Accents** | Respectful, subtle color/ambient accents linked to the Multi-Calendar (*Diwali warm brass hairline glow*, *Holi soft pigment strip*, *Exam-Week Zen monochrome focus*, *Campus Fest countdown pill*). | Strictly understated, adult, and 100% toggleable in Settings. |
 | **7. Rolling Odometer Counters & Studio Micro-Audio** | Odometer digit rolls on discrete transitions (minutes left, attendance %, safe bunks) + optional synthesized soft studio chime on live updates, flips, and alarms. | Never mount rolling drums on 60fps continuous streams; audio muted by default until user enables sound/alarms. |
 
@@ -210,14 +212,15 @@ Every version MUST pass its **Exit Gate** before unlocking the next. No version 
   - Teacher/Admin **Append, Edit, Delete & Undo** toast + history drawer wired to V0.
 - **Exit Gate**: Live browser audit across desktop (`1440×900`) and mobile (`390×844`); zero console errors; verified real-time Teacher/CR → Student mutation and Undo rollback.
 
-### Stage V2 — Intelligence, Official Attendance, Smart Alarms & 3D Data
+### Stage V2 — Spatial Glass Shell Refresh, Official Attendance, Smart Alarms & Three.js 3D Data
 - **Scope**:
+  - **Spatial Frosted Glass Shell Redesign** (obeying `apps/web/AGENTS.md` + `.agents/skills/campus-ui-craft/`): Warm Ivory/Obsidian glass tokens, generous desktop outer gutters (`>= 40px`) + floating glass module nav, airy borderless week-column gutters, slim mobile top bar (`<= 64px`) + floating glass Bottom Tab Dock + day-pill timeline, full-width swipeable focus cards (zero clipped peeks), collapsible floating Demo & Time-Travel pill, and cursor-reactive specular glass + Framer Motion `layoutId` pills.
   - **Fast 10-Second Official Teacher Roll-Call Sheet** (sorted by Roll No., "All Present" quick-toggle).
   - **3D Flip-to-Reveal Subject Attendance Card** (verified %, Safe Bunks, Recovery Streak, lab unit weights, What-If simulator, auto-excluded cancellations/holidays).
   - **Auto-Smart Alarms, Push Reminders & Studio Micro-Audio** obeying the Alarm State Machine (auto-mute/shift on cancellations, delays, holidays).
   - **Multi-Calendar (Today / Weekly / Monthly Holidays & Exams)** + **Shovel-Style Free-Time Cushion** & Personal Routine Overlay.
-  - **Live 3D Solar Sky Horizon** + **Interactive 3D Attendance Pillar/Orbital Visualization** + Settings Feature Toggles.
-- **Exit Gate**: Verified end-to-end Teacher Roll-Call → Student 3D Flip Math accuracy, cancellation auto-mute alarm test, and 60fps / reduced-motion visual audit.
+  - **Real Three.js Live Solar Sky Horizon** (ambient background behind frosted glass) + **Lazy Interactive Three.js 3D Attendance Pillar/Orbital Visualization** + Settings Feature Toggles (`enable_3d_orb`, `enable_micro_audio`, `reduced_motion`).
+- **Exit Gate**: Verified end-to-end Teacher Roll-Call → Student 3D Flip Math accuracy, cancellation auto-mute alarm test, Three.js 60fps & reduced-motion fallback check, and quantitative layout audit (`desktop_outer_gutter_px >= 40`, `mobile_top_chrome_height_px <= 76`, `0` clipped peeks, `0` console errors).
 
 ### Stage V3 — Campus Ecosystem, Multi-Section Depth, Cultural Soul & School Mode
 - **Scope**:

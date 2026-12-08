@@ -1,0 +1,553 @@
+﻿/*
+ * motion-3d — Tactile Modern Studio surfaces for TiltedSubjectCard, NowNextDepthDeck, OdometerCounter.
+ * `--m3d-*` aliases the ui-core tokens (styles/tokens.css) so light/dark follow html[data-theme];
+ * the literal fallbacks only apply if tokens.css is absent.
+ * Rules: explicit transition-property lists only (never `transition: all`), tabular-nums on every clock.
+ */
+:root {
+  --m3d-surface: var(--surface, oklch(0.985 0.008 85));
+  --m3d-surface-2: var(--surface-sunk, oklch(0.932 0.015 82));
+  --m3d-ink: var(--ink, oklch(0.245 0.022 60));
+  --m3d-ink-2: var(--ink-muted, oklch(0.47 0.022 65));
+  --m3d-hairline: var(--line, oklch(0.865 0.018 80));
+  --m3d-glare: oklch(1 0 0 / 0.6);
+  --m3d-live: var(--live, oklch(0.56 0.135 155));
+  --m3d-live-bg: var(--live-soft, oklch(0.93 0.045 155));
+  --m3d-live-ink: var(--live-ink, oklch(0.34 0.09 155));
+  --m3d-amber: var(--shifted-ink, oklch(0.4 0.09 65));
+  --m3d-amber-bg: var(--shifted-soft, oklch(0.93 0.06 82));
+  --m3d-danger: var(--cancelled-ink, oklch(0.4 0.13 28));
+  --m3d-danger-bg: var(--cancelled-soft, oklch(0.93 0.04 28));
+  --m3d-mono: var(--font-mono, ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace);
+}
+
+:root[data-theme='dark'] {
+  --m3d-glare: oklch(1 0 0 / 0.09);
+}
+.m3d-mono {
+  font-family: var(--m3d-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.m3d-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Tilted subject card ---------- */
+
+.m3d-card-scene {
+  perspective: 900px;
+  min-width: 0;
+}
+
+.m3d-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.7rem 0.8rem 0.7rem 1rem;
+  overflow: hidden;
+  color: var(--m3d-ink);
+  background: var(--m3d-surface);
+  border: 1px solid var(--m3d-hairline);
+  outline: none;
+  transform-style: preserve-3d;
+  transition-property: background-color, border-color, color;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.m3d-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--m3d-accent, var(--m3d-ink-2));
+}
+
+.m3d-card[data-interactive='true'] {
+  cursor: pointer;
+}
+
+.m3d-card[data-selected='true'] {
+  border-color: color-mix(in oklch, var(--m3d-accent) 60%, var(--m3d-hairline));
+}
+
+.m3d-card[data-status='live'] {
+  border-color: color-mix(in oklch, var(--m3d-live) 60%, var(--m3d-hairline));
+  background: color-mix(in oklch, var(--m3d-live) 6%, var(--m3d-surface));
+}
+
+.m3d-card[data-status='shifted'] {
+  border-color: color-mix(in oklch, var(--m3d-amber) 45%, var(--m3d-hairline));
+}
+
+.m3d-card[data-status='cancelled'] {
+  background: var(--m3d-surface-2);
+}
+
+.m3d-card[data-status='cancelled'] .m3d-card__title,
+.m3d-card[data-status='cancelled'] .m3d-card__meta {
+  color: var(--m3d-ink-2);
+}
+
+.m3d-card[data-status='cancelled']::before,
+.m3d-card[data-status='completed']::before {
+  opacity: 0.45;
+}
+
+.m3d-card[data-status='completed'] .m3d-card__title,
+.m3d-card[data-status='completed'] .m3d-card__meta,
+.m3d-card[data-status='completed'] .m3d-card__code {
+  color: var(--m3d-ink-2);
+}
+
+.m3d-card:focus-visible {
+  outline: 2px solid var(--focus, var(--m3d-accent, var(--m3d-ink)));
+  outline-offset: 3px;
+}
+
+.m3d-card__glare {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.m3d-card > :not(.m3d-card__glare) {
+  position: relative;
+  z-index: 1;
+}
+
+.m3d-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem 0.5rem;
+  min-width: 0;
+}
+
+.m3d-card__code {
+  flex-shrink: 0;
+  font-family: var(--m3d-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--m3d-ink);
+}
+
+.m3d-card__chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.m3d-card__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--m3d-ink);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.m3d-card[data-status='cancelled'] .m3d-card__title {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--m3d-danger);
+}
+
+.m3d-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--m3d-ink-2);
+}
+
+.m3d-card__meta dd {
+  margin: 0;
+}
+
+.m3d-card__teacher {
+  min-width: 0;
+}
+
+.m3d-card__override,
+.m3d-card__reason,
+.m3d-card__note {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.m3d-card__note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--m3d-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.m3d-card__actions {
+  margin-top: auto;
+}
+
+/* Chips */
+
+.m3d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.1rem 0.45rem;
+  font-family: var(--m3d-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1px solid var(--m3d-hairline);
+  border-radius: 4px;
+  color: var(--m3d-ink-2);
+  background: transparent;
+}
+
+.m3d-chip--batch {
+  color: var(--m3d-ink);
+  background: var(--m3d-surface-2);
+}
+
+.m3d-chip--live {
+  color: var(--m3d-live-ink);
+  background: var(--m3d-live-bg);
+  border-color: color-mix(in oklch, var(--m3d-live) 40%, transparent);
+}
+
+.m3d-chip--shifted {
+  color: var(--m3d-amber);
+  background: var(--m3d-amber-bg);
+  border-color: color-mix(in oklch, var(--m3d-amber) 40%, transparent);
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.m3d-chip--cancelled {
+  color: var(--m3d-danger);
+  background: var(--m3d-danger-bg);
+  border-color: color-mix(in oklch, var(--m3d-danger) 40%, transparent);
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: inherit;
+  font-size: 0.72rem;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.m3d-live-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--m3d-live);
+}
+
+.m3d-live-dot__halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--m3d-live);
+  opacity: 0;
+}
+
+/* ---------- Now & Up Next depth deck ---------- */
+
+.m3d-deck {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.9rem 1rem 0.8rem;
+  color: var(--m3d-ink);
+  background: var(--m3d-surface);
+  border: 1px solid var(--m3d-hairline);
+  border-radius: 12px;
+}
+
+.m3d-deck__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.m3d-deck__title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.m3d-deck__sub {
+  margin: 0.1rem 0 0;
+  font-size: 0.75rem;
+  color: var(--m3d-ink-2);
+}
+
+.m3d-deck__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.m3d-deck__count {
+  min-width: 4.5ch;
+  margin-right: 0.2rem;
+  font-size: 0.75rem;
+  text-align: right;
+  color: var(--m3d-ink-2);
+}
+
+.m3d-deck__btn,
+.m3d-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: var(--m3d-ink);
+  background: var(--m3d-surface);
+  border: 1px solid var(--m3d-hairline);
+  border-radius: 6px;
+  cursor: pointer;
+  transition-property: background-color, border-color, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.m3d-deck__btn {
+  width: 2rem;
+  height: 2rem;
+}
+
+.m3d-btn {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.m3d-deck__btn:hover:not(:disabled),
+.m3d-btn:hover {
+  background: var(--m3d-surface-2);
+  border-color: var(--m3d-ink-2);
+}
+
+.m3d-deck__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.m3d-deck__btn:focus-visible,
+.m3d-btn:focus-visible,
+.m3d-deck__dot:focus-visible,
+.m3d-deck:focus-visible {
+  outline: 2px solid var(--focus, var(--m3d-ink));
+  outline-offset: 2px;
+}
+
+.m3d-deck__stage {
+  position: relative;
+  height: 17rem;
+  perspective: 1100px;
+  perspective-origin: 50% 35%;
+  transform-style: preserve-3d;
+  overflow-x: clip;
+  overflow-y: visible;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.m3d-deck__item {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0;
+  width: min(80%, 24rem);
+  margin-inline: auto;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+
+.m3d-deck__item .m3d-card-scene,
+.m3d-deck__item .m3d-card {
+  height: 100%;
+}
+
+.m3d-deck__dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m3d-deck__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  border: 1px solid var(--m3d-ink-2);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition-property: background-color, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.m3d-deck__dot[data-status='live'] {
+  border-color: var(--m3d-live);
+}
+
+.m3d-deck__dot[data-status='cancelled'] {
+  border-style: dashed;
+}
+
+.m3d-deck__dot[data-active='true'] {
+  background: var(--m3d-ink);
+  transform: scale(1.25);
+}
+
+.m3d-deck__empty {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.25rem 0.25rem;
+}
+
+.m3d-deck__empty-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.m3d-deck__empty-copy {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--m3d-ink-2);
+}
+
+.m3d-focus {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.m3d-focus__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.m3d-progress {
+  height: 4px;
+  overflow: hidden;
+  background: var(--m3d-surface-2);
+  border-radius: 2px;
+}
+
+.m3d-progress__bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--m3d-live);
+  transform-origin: left center;
+}
+
+/* ---------- Odometer ---------- */
+
+.m3d-odometer {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.m3d-odometer__label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--m3d-ink-2);
+}
+
+.m3d-odometer__value {
+  display: inline-block;
+  min-width: var(--m3d-odo-ch, 5ch);
+  font-family: var(--m3d-mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--m3d-ink);
+}
+
+.m3d-odometer__value number-flow-react {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .m3d-deck {
+    padding: 0.75rem 0.75rem 0.7rem;
+  }
+
+  .m3d-deck__stage {
+    height: 17rem;
+  }
+
+  .m3d-deck__item {
+    width: 82%;
+  }
+}
+
+/* ---------- Reduced motion: flat, instant ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .m3d-card,
+  .m3d-deck__btn,
+  .m3d-btn,
+  .m3d-deck__dot {
+    transition-duration: 0.01ms;
+  }
+
+  .m3d-deck__item {
+    will-change: auto;
+  }
+}
+

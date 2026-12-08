@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @smart-timetable/server dev",
+    "dev:web": "pnpm --filter @smart-timetable/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint packages apps",
