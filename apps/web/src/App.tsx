@@ -1,5 +1,5 @@
 import { DEFAULT_USER_PREFERENCES } from '@smart-timetable/shared';
-import { CalendarPlus, Command, History, MessagesSquare, Plus, Radio, SlidersHorizontal } from 'lucide-react';
+import { Command, History, MessagesSquare, Plus, Radio, SlidersHorizontal, Upload } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -581,13 +581,12 @@ export function App() {
 
   const canBroadcast = user.role === 'cr' || user.role === 'teacher' || user.role === 'admin';
   const canEditCrud = user.role === 'teacher' || user.role === 'admin';
-  const isStudentPersonalImport =
-    user.role === 'student' && (user.section_id !== activeSectionId || slots.length > 0);
-  const canSeedTimetable =
+  const canCommitOfficialSection =
     user.role === 'admin' ||
     user.role === 'teacher' ||
-    user.role === 'student' ||
-    (user.role === 'cr' && user.section_id === activeSectionId);
+    (user.role === 'cr' && user.section_id === activeSectionId) ||
+    (user.role === 'student' && user.section_id === activeSectionId && slots.length === 0);
+  const canSeedTimetable = true; // Student, CR, Teacher, and Admin all have PDF/PNG timetable upload access
 
   const firstLiveOrNext =
     todayItems.find((i) => i.slotDbId && i.status !== 'completed') ??
@@ -698,9 +697,13 @@ export function App() {
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.45rem' }}>
                     {canSeedTimetable ? (
-                      <button type="button" className="btn btn-sm" onClick={() => setSetupOpen(true)}>
-                        <CalendarPlus size={14} aria-hidden />
-                        {user.role === 'student' ? 'Import PDF / PNG' : 'Setup Timetable'}
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${canBroadcast ? '' : 'btn-primary'}`}
+                        onClick={() => setSetupOpen(true)}
+                      >
+                        <Upload size={14} aria-hidden />
+                        Upload Timetable (PDF / PNG)
                       </button>
                     ) : null}
 
@@ -1009,8 +1012,9 @@ export function App() {
         teachers={teachers.map((t) => ({ id: t.id, name: t.name }))}
         batches={activeSection?.batches ?? ['B1', 'B2']}
         canSeed={canSeedTimetable}
-        studentPersonalImport={isStudentPersonalImport}
-        defaultToUpload={user.role === 'student'}
+        actorRole={user.role}
+        studentPersonalImport={!canCommitOfficialSection}
+        defaultToUpload
         token={token}
         simulatedTime={simClock?.iso ?? null}
         onCommitted={({ count, actionIds, section: importedSection, user: importedUser }) => {

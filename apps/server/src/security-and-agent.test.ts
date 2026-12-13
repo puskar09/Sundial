@@ -172,4 +172,72 @@ describe('DB Account Lockout (423) & Dual-Engine Student Timetable Import', () =
       handle.client.close();
     }
   });
+
+  it('allows ALL 4 roles (Student, CR, Teacher, Admin) to parse and commit uploaded timetables cleanly', async () => {
+    const { app, handle } = await createLockedServer();
+    try {
+      const roles: Array<{
+        label: string;
+        email: string;
+        endpoint: '/api/timetables/student-import' | '/api/timetables/commit-draft';
+        sectionId: string;
+        roomPrefix: string;
+      }> = [
+        { label: 'student', email: 'puskar.mishra@campus.edu', endpoint: '/api/timetables/student-import', sectionId: SEED_IDS.sections.AIMLB, roomPrefix: 'C-3' },
+        { label: 'cr', email: 'aarav.verma@campus.edu', endpoint: '/api/timetables/commit-draft', sectionId: SEED_IDS.sections.AIMLB, roomPrefix: 'C-3' },
+        { label: 'teacher', email: 'r.sharma@campus.edu', endpoint: '/api/timetables/commit-draft', sectionId: SEED_IDS.sections.AIMLB, roomPrefix: 'C-3' },
+        { label: 'admin', email: 'admin@campus.edu', endpoint: '/api/timetables/commit-draft', sectionId: SEED_IDS.sections.CSCA, roomPrefix: 'C-4' },
+      ];
+
+      for (const r of roles) {
+        const roleSampleText = [
+          'Monday',
+          `09:00-10:00 Operating Systems ${r.roomPrefix}01`,
+          `10:15-11:15 Machine Learning ${r.roomPrefix}02`,
+        ].join('\n');
+        const loginRes = await app.request('/api/auth/enter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email_or_handle: r.email, password: 'campus123' }),
+        });
+        expect(loginRes.status, `${r.label} login`).toBe(200);
+        const { token } = (await loginRes.json()) as { token: string };
+
+        const parseRes = await app.request('/api/timetables/parse-upload', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: roleSampleText, filename: `${r.label}-tt.txt` }),
+        });
+        expect(parseRes.status, `${r.label} parse-upload`).toBe(200);
+        const parsed = (await parseRes.json()) as {
+          draft_slots: Array<{
+            day_of_week: number;
+            start_time: string;
+            end_time: string;
+            subject_name: string;
+            room: string;
+            lab_batch: string;
+            session_type: string;
+          }>;
+        };
+        expect(parsed.draft_slots.length).toBe(2);
+
+        const payload =
+          r.endpoint === '/api/timetables/student-import'
+            ? { replace_existing: true, slots: parsed.draft_slots }
+            : { section_id: r.sectionId, replace_existing: true, slots: parsed.draft_slots };
+
+        const commitRes = await app.request(r.endpoint, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        expect(commitRes.status, `${r.label} commit`).toBe(201);
+        const committed = (await commitRes.json()) as { committed_count: number };
+        expect(committed.committed_count).toBe(2);
+      }
+    } finally {
+      handle.client.close();
+    }
+  });
 });

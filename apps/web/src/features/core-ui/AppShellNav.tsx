@@ -225,8 +225,8 @@ export function AppShellNav({
                   type="button"
                   className="btn btn-sm btn-icon"
                   onClick={onOpenSetup}
-                  aria-label="Timetable setup"
-                  title="Timetable Setup"
+                  aria-label="Upload timetable"
+                  title="Upload Timetable (PDF / PNG)"
                 >
                   <CalendarPlus size={14} />
                 </button>
@@ -351,7 +351,7 @@ export function AppShellNav({
                   }}
                 >
                   <CalendarPlus size={14} aria-hidden />
-                  Timetable Setup
+                  Upload Timetable (PDF / PNG)
                 </button>
               ) : null}
 

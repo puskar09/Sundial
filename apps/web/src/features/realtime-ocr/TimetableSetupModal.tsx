@@ -27,6 +27,7 @@ export interface TimetableSetupModalProps {
   teachers: Array<{ id: string; name: string }>;
   batches: string[];
   canSeed: boolean;
+  actorRole?: 'student' | 'cr' | 'teacher' | 'admin';
   studentPersonalImport?: boolean;
   defaultToUpload?: boolean;
   token: string;
@@ -93,7 +94,16 @@ Wednesday
 type TabId = 'builder' | 'upload';
 
 export function TimetableSetupModal(props: TimetableSetupModalProps): ReactNode {
-  const { isOpen, onClose, sectionCode, canSeed, studentPersonalImport, defaultToUpload, simulatedTime } = props;
+  const {
+    isOpen,
+    onClose,
+    sectionCode,
+    canSeed,
+    actorRole,
+    studentPersonalImport,
+    defaultToUpload = true,
+    simulatedTime,
+  } = props;
   useRoStyles();
   const [tab, setTab] = useState<TabId>(defaultToUpload ? 'upload' : 'builder');
   const [session, setSession] = useState(0);
@@ -107,9 +117,18 @@ export function TimetableSetupModal(props: TimetableSetupModalProps): ReactNode 
   }, [isOpen, defaultToUpload]);
 
   const tabs: Array<{ id: TabId; label: string }> = [
-    { id: 'builder', label: '1 · Structured Slot Builder' },
-    { id: 'upload', label: '2 · AI PDF / PNG Upload → Timetable' },
+    { id: 'upload', label: '1 · Upload Timetable (PDF / PNG)' },
+    { id: 'builder', label: '2 · Manual Slot Builder' },
   ];
+
+  const roleHeading =
+    actorRole === 'admin'
+      ? `Upload Timetable · ${sectionCode} (Admin)`
+      : actorRole === 'teacher'
+        ? `Upload Timetable · ${sectionCode} (Faculty)`
+        : actorRole === 'cr'
+          ? `Upload Timetable · ${sectionCode} (Class Rep)`
+          : 'Upload Your Timetable (PDF / PNG)';
 
   return (
     <DialogShell
@@ -117,12 +136,12 @@ export function TimetableSetupModal(props: TimetableSetupModalProps): ReactNode 
       onClose={onClose}
       variant="modal"
       closeDisabled={busy}
-      title={studentPersonalImport ? 'Import Your Timetable (PDF / PNG)' : `Set up timetable · ${sectionCode}`}
+      title={roleHeading}
       subtitle={
         <>
           {studentPersonalImport
-            ? 'Upload your college timetable PDF or PNG — Sundial’s parsing agent extracts every slot and adds it straight to your timetable.'
-            : 'Build slot by slot, or upload a PDF / photo and review the draft before it goes live.'}
+            ? 'Upload any PDF or PNG timetable — Sundial’s parsing agent extracts every slot and saves it directly to your personal timetable.'
+            : `Upload a PDF or PNG timetable for ${sectionCode} — review the agent’s extracted rows and commit straight to the database.`}
           {simulatedTime ? (
             <span className="ro-badge ro-badge--info ro-num" style={{ marginLeft: 8 }}>
               Demo clock {simulatedTime}
@@ -602,7 +621,8 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
   const [agentEngine, setAgentEngine] = useState<string | null>(null);
   const [agentTrace, setAgentTrace] = useState<string[]>([]);
   const [rows, setRows] = useState<DraftRow[] | null>(null);
-  const [replaceExisting, setReplaceExisting] = useState(Boolean(props.studentPersonalImport));
+  const [replaceExisting, setReplaceExisting] = useState(true);
+  const [saveToPersonal, setSaveToPersonal] = useState(Boolean(props.studentPersonalImport));
   const [failedIndex, setFailedIndex] = useState<number | null>(null);
   const [rowConflicts, setRowConflicts] = useState<ConflictItem[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -707,15 +727,16 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
     setFailedIndex(null);
     setRowConflicts([]);
     try {
+      const usePersonalEndpoint = Boolean(props.studentPersonalImport || saveToPersonal);
       const slotPayloads = rows.map((r) => ({
-        ...(r.subject_id && !props.studentPersonalImport
+        ...(r.subject_id && !usePersonalEndpoint
           ? { subject_id: r.subject_id }
           : {
               subject_name: r.subject_name.trim(),
               ...(r.subject_code.trim() ? { subject_code: r.subject_code.trim() } : {}),
             }),
         session_type: r.session_type,
-        teacher_id: props.studentPersonalImport ? null : (r.teacher_id || null),
+        teacher_id: usePersonalEndpoint ? null : (r.teacher_id || null),
         day_of_week: r.day_of_week,
         start_time: r.start_time,
         end_time: r.end_time,
@@ -723,7 +744,7 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
         lab_batch: r.lab_batch,
       }));
 
-      if (props.studentPersonalImport) {
+      if (usePersonalEndpoint) {
         const res = await apiRequest<{
           committed_count: number;
           action_ids?: string[];
@@ -762,7 +783,14 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
         if (typeof body?.slot_index === 'number') setFailedIndex(body.slot_index);
         setRowConflicts(body?.conflicts ?? []);
       }
-      setCommitError(errorMessage(err));
+      if (err instanceof ApiError && err.status === 403 && !saveToPersonal) {
+        setSaveToPersonal(true);
+        setCommitError(
+          `${errorMessage(err)} — Switched target to "My Personal Timetable" below; click Commit again to save your personal copy.`,
+        );
+      } else {
+        setCommitError(errorMessage(err));
+      }
     } finally {
       setCommitting(false);
     }
@@ -920,11 +948,15 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
           </div>
         ) : null}
 
-        {props.studentPersonalImport ? (
+        {props.studentPersonalImport || saveToPersonal ? (
           <div className="ro-alert ro-alert--ok" role="status">
             Saving will add these parsed slots directly to your personal Sundial timetable in the database without overwriting classmates’ shared section data.
           </div>
-        ) : null}
+        ) : (
+          <div className="ro-alert ro-alert--ok" role="status">
+            Publishing directly to section <strong>{props.sectionCode}</strong> official timetable in the database (old slots stay reversible via Undo).
+          </div>
+        )}
 
         {warnings.length > 0 ? (
           <div className="ro-alert ro-alert--warn" role="status">

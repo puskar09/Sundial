@@ -525,10 +525,12 @@ timetableRoutes.post('/timetables/commit-draft', requireAuth, async (c) => {
     }
   }
 
-  const allActiveSlots = await db
-    .select()
-    .from(timetableSlots)
-    .where(eq(timetableSlots.is_deleted, false));
+  const allActiveSlots = (
+    await db
+      .select()
+      .from(timetableSlots)
+      .where(eq(timetableSlots.is_deleted, false))
+  ).filter((s) => !s.section_id.startsWith('sec_my_') || s.section_id === sec.id);
 
   const baselineSlots = data.replace_existing
     ? allActiveSlots.filter((s) => s.section_id !== sec.id)
