@@ -65,14 +65,26 @@ interface DraftSlotWire {
   raw_text: string;
 }
 
+interface TableMetadataWire {
+  institution: string | null;
+  section_code: string | null;
+  default_room: string | null;
+  columns_detected: number;
+}
+
 interface ParseUploadResult {
   filename: string;
   parser_mode: string;
   agent_engine?: 'gemini_vision' | 'local_2d_ocr';
   agent_trace?: string[];
+  agent_adjustments?: string[];
+  table_metadata?: TableMetadataWire;
+  needs_vision_key?: boolean;
   draft_slots: DraftSlotWire[];
   warnings: string[];
 }
+
+const GEMINI_KEY_STORAGE = 'sundial.vision.geminiKey';
 
 const LOW_CONFIDENCE = 0.75;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -620,6 +632,16 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
   const [parserMode, setParserMode] = useState<string | null>(null);
   const [agentEngine, setAgentEngine] = useState<string | null>(null);
   const [agentTrace, setAgentTrace] = useState<string[]>([]);
+  const [agentAdjustments, setAgentAdjustments] = useState<string[]>([]);
+  const [tableMeta, setTableMeta] = useState<TableMetadataWire | null>(null);
+  const [needsVisionKey, setNeedsVisionKey] = useState(false);
+  const [visionKey, setVisionKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem(GEMINI_KEY_STORAGE) ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [rows, setRows] = useState<DraftRow[] | null>(null);
   const [replaceExisting, setReplaceExisting] = useState(true);
   const [saveToPersonal, setSaveToPersonal] = useState(Boolean(props.studentPersonalImport));
@@ -657,22 +679,39 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
     setCommitError(null);
     setFailedIndex(null);
     try {
+      const trimmedVisionKey = visionKey.trim();
+      try {
+        if (trimmedVisionKey) localStorage.setItem(GEMINI_KEY_STORAGE, trimmedVisionKey);
+        else localStorage.removeItem(GEMINI_KEY_STORAGE);
+      } catch {
+        // ignore storage errors
+      }
+      const extraHeaders = trimmedVisionKey ? { 'X-Gemini-Api-Key': trimmedVisionKey } : undefined;
       let result: ParseUploadResult;
       if (file) {
         const form = new FormData();
         form.append('file', file, file.name);
-        result = await apiRequest<ParseUploadResult>('/api/timetables/parse-upload', { token, simulatedTime, form });
+        result = await apiRequest<ParseUploadResult>('/api/timetables/parse-upload', {
+          token,
+          simulatedTime,
+          form,
+          extraHeaders,
+        });
       } else {
         result = await apiRequest<ParseUploadResult>('/api/timetables/parse-upload', {
           token,
           simulatedTime,
           json: { text: pasted, filename: 'pasted-timetable.txt', mime_type: 'text/plain' },
+          extraHeaders,
         });
       }
       setWarnings(result.warnings ?? []);
       setParserMode(result.parser_mode ?? null);
       setAgentEngine(result.agent_engine ?? null);
       setAgentTrace(result.agent_trace ?? []);
+      setAgentAdjustments(result.agent_adjustments ?? []);
+      setTableMeta(result.table_metadata ?? null);
+      setNeedsVisionKey(Boolean(result.needs_vision_key));
       setRows(rowsFromDraft(result.draft_slots ?? [], subjects, teachers, batches));
     } catch (err) {
       setParseError(
@@ -847,6 +886,32 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
 
           <div className="ro-field">
             <div className="ro-spread">
+              <label className="ro-label" htmlFor="ro-vision-key">
+                AI Vision Agent Key <span className="ro-muted">(optional · recommended for PNG / photographed tables)</span>
+              </label>
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noreferrer"
+                className="ro-muted"
+                style={{ fontSize: 12, textDecoration: 'underline' }}
+              >
+                Get free Gemini key ↗
+              </a>
+            </div>
+            <input
+              id="ro-vision-key"
+              type="password"
+              className="ro-input ro-mono"
+              value={visionKey}
+              onChange={(e) => setVisionKey(e.target.value)}
+              placeholder="Paste free Gemini API key (stored only in your browser) — or leave blank to use server key / local OCR"
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="ro-field">
+            <div className="ro-spread">
               <label className="ro-label" htmlFor="ro-up-text">
                 Or paste timetable text
               </label>
@@ -915,8 +980,14 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
             ) : null}
             {agentEngine ? (
               <span className="ro-badge ro-badge--info">
-                {agentEngine === 'gemini_vision' ? 'Gemini Vision Agent' : 'Local 2D-Grid OCR Agent'}
+                {agentEngine === 'gemini_vision' ? 'Gemini Vision Table Agent' : 'Local 2D-Grid OCR Agent'}
               </span>
+            ) : null}
+            {tableMeta?.default_room ? (
+              <span className="ro-badge ro-num">Default Room {tableMeta.default_room}</span>
+            ) : null}
+            {tableMeta?.columns_detected ? (
+              <span className="ro-badge ro-num">{tableMeta.columns_detected} cols</span>
             ) : null}
             {parserMode ? <span className="ro-badge">{parserMode}</span> : null}
           </div>
@@ -935,6 +1006,40 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
           </div>
         </div>
 
+        {needsVisionKey ? (
+          <div className="ro-alert ro-alert--warn" role="status">
+            <div style={{ display: 'grid', gap: 8, width: '100%' }}>
+              <strong>Photographed / dense PNG tables need the AI Vision Agent</strong>
+              <span>
+                Local Tesseract OCR struggles with tiny 7px college table photos. Paste a free{' '}
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
+                  Gemini API key
+                </a>{' '}
+                below (or set <code>GEMINI_API_KEY</code> on Render) and re-run to extract merged cells, dot times &amp; B1/B2 labs cleanly:
+              </span>
+              <div className="ro-row">
+                <input
+                  type="password"
+                  className="ro-input ro-mono"
+                  style={{ flex: '1 1 14rem' }}
+                  value={visionKey}
+                  onChange={(e) => setVisionKey(e.target.value)}
+                  placeholder="AIza..."
+                />
+                <button
+                  type="button"
+                  className="ro-btn ro-btn--primary ro-btn--sm"
+                  disabled={!visionKey.trim() || parsing}
+                  onClick={() => void parse()}
+                >
+                  {parsing ? <Spinner /> : null}
+                  Re-parse with Vision Agent
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {agentTrace.length > 0 ? (
           <div className="ro-alert ro-alert--info" role="status">
             <div>
@@ -942,6 +1047,19 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
               <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
                 {agentTrace.map((step, i) => (
                   <li key={i}>{step}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ) : null}
+
+        {agentAdjustments.length > 0 ? (
+          <div className="ro-alert ro-alert--ok" role="status">
+            <div>
+              <strong>Agentic Value Adjustments ({agentAdjustments.length})</strong>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                {agentAdjustments.slice(0, 8).map((adj, i) => (
+                  <li key={i}>{adj}</li>
                 ))}
               </ul>
             </div>

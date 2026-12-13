@@ -54,7 +54,7 @@ export function createApp(options: CreateAppOptions): {
     '*',
     cors({
       origin: allowedOrigins,
-      allowHeaders: ['Authorization', 'Content-Type', 'X-Simulated-Time'],
+      allowHeaders: ['Authorization', 'Content-Type', 'X-Simulated-Time', 'X-Gemini-Api-Key'],
       allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
       maxAge: 600,
     }),

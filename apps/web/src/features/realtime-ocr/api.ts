@@ -37,10 +37,14 @@ interface ApiRequest {
   signal?: AbortSignal;
   baseUrl?: string | null;
   simulatedTime?: string | null;
+  extraHeaders?: Record<string, string>;
 }
 
 export async function apiRequest<T>(path: string, req: ApiRequest): Promise<T> {
-  const headers: Record<string, string> = { Authorization: `Bearer ${req.token}` };
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${req.token}`,
+    ...(req.extraHeaders ?? {}),
+  };
   if (req.simulatedTime) {
     headers['X-Simulated-Time'] = req.simulatedTime;
   }

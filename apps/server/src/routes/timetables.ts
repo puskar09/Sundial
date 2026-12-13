@@ -379,6 +379,8 @@ timetableRoutes.post('/timetables/parse-upload', requireAuth, async (c) => {
 
   const contentType = c.req.header('content-type') ?? '';
   const adapter = c.get('ocrAdapter');
+  const requestGeminiKey = c.req.header('x-gemini-api-key')?.trim() || undefined;
+  const effectiveGeminiKey = config.geminiApiKey ?? requestGeminiKey;
 
   if (contentType.includes('multipart/form-data')) {
     const formData = await c.req.formData();
@@ -395,7 +397,7 @@ timetableRoutes.post('/timetables/parse-upload', requireAuth, async (c) => {
       filename: file.name || 'upload.bin',
       mimeType: file.type || 'application/octet-stream',
       adapter,
-      geminiApiKey: config.geminiApiKey,
+      geminiApiKey: effectiveGeminiKey,
       geminiModel: config.geminiModel,
     });
     return c.json(result);
@@ -428,7 +430,7 @@ timetableRoutes.post('/timetables/parse-upload', requireAuth, async (c) => {
     filename: body.filename ?? 'timetable.txt',
     mimeType: body.mime_type ?? 'text/plain',
     adapter,
-    geminiApiKey: config.geminiApiKey,
+    geminiApiKey: effectiveGeminiKey,
     geminiModel: config.geminiModel,
   });
   return c.json(result);
