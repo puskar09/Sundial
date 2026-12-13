@@ -34,10 +34,26 @@ export function createApp(options: CreateAppOptions): {
   const ocrAdapter = options.ocrAdapter ?? new FreeLocalOcrAdapter();
   const app = new Hono<AppEnv>();
 
+  const allowedOrigins =
+    options.config.corsOrigin === '*'
+      ? '*'
+      : Array.from(
+          new Set([
+            ...options.config.corsOrigin
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+            // Native Capacitor Android Studio / iOS WebView local origins
+            'https://localhost',
+            'http://localhost',
+            'capacitor://localhost',
+          ]),
+        );
+
   app.use(
     '*',
     cors({
-      origin: options.config.corsOrigin === '*' ? '*' : options.config.corsOrigin.split(',').map((s) => s.trim()),
+      origin: allowedOrigins,
       allowHeaders: ['Authorization', 'Content-Type', 'X-Simulated-Time'],
       allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
       maxAge: 600,

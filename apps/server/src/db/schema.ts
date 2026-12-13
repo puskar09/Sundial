@@ -203,6 +203,8 @@ export const userCredentials = sqliteTable('user_credentials', {
     .primaryKey()
     .references(() => users.id),
   password_hash: text('password_hash').notNull(),
+  failed_attempts: integer('failed_attempts').notNull().default(0),
+  locked_until: text('locked_until'),
   updated_at: text('updated_at').notNull(),
 });
 

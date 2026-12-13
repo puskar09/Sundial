@@ -13,6 +13,8 @@ export interface ServerConfig {
   sseTicketTtlSeconds: number;
   sseHeartbeatMs: number;
   ocrEnabled: boolean;
+  geminiApiKey?: string;
+  geminiModel: string;
 }
 
 /**
@@ -90,5 +92,7 @@ export function loadServerConfig(
     sseTicketTtlSeconds: overrides.sseTicketTtlSeconds ?? Number(env.SSE_TICKET_TTL_SECONDS ?? 60),
     sseHeartbeatMs: overrides.sseHeartbeatMs ?? Number(env.SSE_HEARTBEAT_MS ?? 25000),
     ocrEnabled: overrides.ocrEnabled ?? (env.OCR_ENABLED ?? 'true').toLowerCase() !== 'false',
+    geminiApiKey: overrides.geminiApiKey ?? (env.GEMINI_API_KEY?.trim() || undefined),
+    geminiModel: overrides.geminiModel ?? (env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash'),
   };
 }

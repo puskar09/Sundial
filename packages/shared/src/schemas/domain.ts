@@ -527,6 +527,12 @@ export const CommitDraftRequestSchema = z.object({
   slots: z.array(CommitDraftSlotInputSchema).min(1),
 });
 
+export const StudentImportTimetableRequestSchema = z.object({
+  timetable_name: z.string().trim().min(1).max(48).optional(),
+  replace_existing: z.boolean().default(true),
+  slots: z.array(CommitDraftSlotInputSchema).min(1),
+});
+
 export const CreateOverrideRequestSchema = z
   .object({
     slot_id: z.string().min(1).nullable().optional(),

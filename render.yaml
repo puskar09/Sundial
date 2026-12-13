@@ -13,7 +13,7 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: DEMO_MODE
-        value: "true"
+        value: "false"
       - key: OCR_ENABLED
         value: "true"
       - key: SESSION_TTL_HOURS
@@ -28,3 +28,7 @@ services:
         sync: false
       - key: DATABASE_AUTH_TOKEN
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash

@@ -581,11 +581,13 @@ export function App() {
 
   const canBroadcast = user.role === 'cr' || user.role === 'teacher' || user.role === 'admin';
   const canEditCrud = user.role === 'teacher' || user.role === 'admin';
+  const isStudentPersonalImport =
+    user.role === 'student' && (user.section_id !== activeSectionId || slots.length > 0);
   const canSeedTimetable =
     user.role === 'admin' ||
     user.role === 'teacher' ||
-    (user.role === 'cr' && user.section_id === activeSectionId) ||
-    (user.role === 'student' && user.section_id === activeSectionId && slots.length === 0);
+    user.role === 'student' ||
+    (user.role === 'cr' && user.section_id === activeSectionId);
 
   const firstLiveOrNext =
     todayItems.find((i) => i.slotDbId && i.status !== 'completed') ??
@@ -698,7 +700,7 @@ export function App() {
                     {canSeedTimetable ? (
                       <button type="button" className="btn btn-sm" onClick={() => setSetupOpen(true)}>
                         <CalendarPlus size={14} aria-hidden />
-                        Setup Timetable
+                        {user.role === 'student' ? 'Import PDF / PNG' : 'Setup Timetable'}
                       </button>
                     ) : null}
 
@@ -1007,13 +1009,30 @@ export function App() {
         teachers={teachers.map((t) => ({ id: t.id, name: t.name }))}
         batches={activeSection?.batches ?? ['B1', 'B2']}
         canSeed={canSeedTimetable}
+        studentPersonalImport={isStudentPersonalImport}
+        defaultToUpload={user.role === 'student'}
         token={token}
         simulatedTime={simClock?.iso ?? null}
-        onCommitted={({ count, actionIds }) => {
+        onCommitted={({ count, actionIds, section: importedSection, user: importedUser }) => {
           if (actionIds?.[0]) {
-            setUndoToast({ actionId: actionIds[0], label: `Added ${count} timetable slot(s)` });
+            setUndoToast({
+              actionId: actionIds[0],
+              label: importedSection
+                ? `Imported ${count} slot(s) into ${importedSection.code}`
+                : `Added ${count} timetable slot(s)`,
+            });
           }
-          if (activeSectionId) void loadSectionData(activeSectionId);
+          if (importedUser && typeof importedUser === 'object') {
+            setUser(importedUser as UserDTO);
+          }
+          if (importedSection) {
+            void loadSections().then(() => {
+              setActiveSectionId(importedSection.id);
+              void loadSectionData(importedSection.id);
+            });
+          } else if (activeSectionId) {
+            void loadSectionData(activeSectionId);
+          }
         }}
       />
 

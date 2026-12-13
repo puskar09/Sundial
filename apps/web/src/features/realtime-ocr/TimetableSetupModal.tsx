@@ -27,9 +27,16 @@ export interface TimetableSetupModalProps {
   teachers: Array<{ id: string; name: string }>;
   batches: string[];
   canSeed: boolean;
+  studentPersonalImport?: boolean;
+  defaultToUpload?: boolean;
   token: string;
   simulatedTime?: string | null;
-  onCommitted: (summary: { count: number; actionIds?: string[] }) => void;
+  onCommitted: (summary: {
+    count: number;
+    actionIds?: string[];
+    section?: { id: string; code: string };
+    user?: unknown;
+  }) => void;
 }
 
 interface ConflictItem {
@@ -60,6 +67,8 @@ interface DraftSlotWire {
 interface ParseUploadResult {
   filename: string;
   parser_mode: string;
+  agent_engine?: 'gemini_vision' | 'local_2d_ocr';
+  agent_trace?: string[];
   draft_slots: DraftSlotWire[];
   warnings: string[];
 }
@@ -84,22 +93,22 @@ Wednesday
 type TabId = 'builder' | 'upload';
 
 export function TimetableSetupModal(props: TimetableSetupModalProps): ReactNode {
-  const { isOpen, onClose, sectionCode, canSeed, simulatedTime } = props;
+  const { isOpen, onClose, sectionCode, canSeed, studentPersonalImport, defaultToUpload, simulatedTime } = props;
   useRoStyles();
-  const [tab, setTab] = useState<TabId>('builder');
+  const [tab, setTab] = useState<TabId>(defaultToUpload ? 'upload' : 'builder');
   const [session, setSession] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setSession((s) => s + 1);
-      setTab('builder');
+      setTab(defaultToUpload ? 'upload' : 'builder');
     }
-  }, [isOpen]);
+  }, [isOpen, defaultToUpload]);
 
   const tabs: Array<{ id: TabId; label: string }> = [
     { id: 'builder', label: '1 · Structured Slot Builder' },
-    { id: 'upload', label: '2 · PDF / Image Upload → Draft' },
+    { id: 'upload', label: '2 · AI PDF / PNG Upload → Timetable' },
   ];
 
   return (
@@ -108,10 +117,12 @@ export function TimetableSetupModal(props: TimetableSetupModalProps): ReactNode 
       onClose={onClose}
       variant="modal"
       closeDisabled={busy}
-      title={`Set up timetable · ${sectionCode}`}
+      title={studentPersonalImport ? 'Import Your Timetable (PDF / PNG)' : `Set up timetable · ${sectionCode}`}
       subtitle={
         <>
-          Build slot by slot, or upload a PDF / photo and review the draft before it goes live.
+          {studentPersonalImport
+            ? 'Upload your college timetable PDF or PNG — Sundial’s parsing agent extracts every slot and adds it straight to your timetable.'
+            : 'Build slot by slot, or upload a PDF / photo and review the draft before it goes live.'}
           {simulatedTime ? (
             <span className="ro-badge ro-badge--info ro-num" style={{ marginLeft: 8 }}>
               Demo clock {simulatedTime}
@@ -588,8 +599,10 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
   const [commitError, setCommitError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [parserMode, setParserMode] = useState<string | null>(null);
+  const [agentEngine, setAgentEngine] = useState<string | null>(null);
+  const [agentTrace, setAgentTrace] = useState<string[]>([]);
   const [rows, setRows] = useState<DraftRow[] | null>(null);
-  const [replaceExisting, setReplaceExisting] = useState(false);
+  const [replaceExisting, setReplaceExisting] = useState(Boolean(props.studentPersonalImport));
   const [failedIndex, setFailedIndex] = useState<number | null>(null);
   const [rowConflicts, setRowConflicts] = useState<ConflictItem[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -638,6 +651,8 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
       }
       setWarnings(result.warnings ?? []);
       setParserMode(result.parser_mode ?? null);
+      setAgentEngine(result.agent_engine ?? null);
+      setAgentTrace(result.agent_trace ?? []);
       setRows(rowsFromDraft(result.draft_slots ?? [], subjects, teachers, batches));
     } catch (err) {
       setParseError(
@@ -692,30 +707,54 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
     setFailedIndex(null);
     setRowConflicts([]);
     try {
-      const res = await apiRequest<{ committed_count: number; action_ids?: string[] }>('/api/timetables/commit-draft', {
-        token,
-        simulatedTime,
-        json: {
-          section_id: sectionId,
-          replace_existing: replaceExisting,
-          slots: rows.map((r) => ({
-            ...(r.subject_id
-              ? { subject_id: r.subject_id }
-              : {
-                  subject_name: r.subject_name.trim(),
-                  ...(r.subject_code.trim() ? { subject_code: r.subject_code.trim() } : {}),
-                }),
-            session_type: r.session_type,
-            teacher_id: r.teacher_id || null,
-            day_of_week: r.day_of_week,
-            start_time: r.start_time,
-            end_time: r.end_time,
-            room: r.room.trim() || 'TBD',
-            lab_batch: r.lab_batch,
-          })),
-        },
-      });
-      onCommitted({ count: res.committed_count, actionIds: res.action_ids });
+      const slotPayloads = rows.map((r) => ({
+        ...(r.subject_id && !props.studentPersonalImport
+          ? { subject_id: r.subject_id }
+          : {
+              subject_name: r.subject_name.trim(),
+              ...(r.subject_code.trim() ? { subject_code: r.subject_code.trim() } : {}),
+            }),
+        session_type: r.session_type,
+        teacher_id: props.studentPersonalImport ? null : (r.teacher_id || null),
+        day_of_week: r.day_of_week,
+        start_time: r.start_time,
+        end_time: r.end_time,
+        room: r.room.trim() || 'TBD',
+        lab_batch: r.lab_batch,
+      }));
+
+      if (props.studentPersonalImport) {
+        const res = await apiRequest<{
+          committed_count: number;
+          action_ids?: string[];
+          section?: { id: string; code: string };
+          user?: unknown;
+        }>('/api/timetables/student-import', {
+          token,
+          simulatedTime,
+          json: {
+            replace_existing: replaceExisting,
+            slots: slotPayloads,
+          },
+        });
+        onCommitted({
+          count: res.committed_count,
+          actionIds: res.action_ids,
+          section: res.section,
+          user: res.user,
+        });
+      } else {
+        const res = await apiRequest<{ committed_count: number; action_ids?: string[] }>('/api/timetables/commit-draft', {
+          token,
+          simulatedTime,
+          json: {
+            section_id: sectionId,
+            replace_existing: replaceExisting,
+            slots: slotPayloads,
+          },
+        });
+        onCommitted({ count: res.committed_count, actionIds: res.action_ids });
+      }
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -846,6 +885,11 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
             ) : rows.length > 0 ? (
               <span className="ro-badge ro-badge--ok">All confident</span>
             ) : null}
+            {agentEngine ? (
+              <span className="ro-badge ro-badge--info">
+                {agentEngine === 'gemini_vision' ? 'Gemini Vision Agent' : 'Local 2D-Grid OCR Agent'}
+              </span>
+            ) : null}
             {parserMode ? <span className="ro-badge">{parserMode}</span> : null}
           </div>
           <div className="ro-row">
@@ -862,6 +906,25 @@ function UploadDraft(props: InnerProps & { onSwitchToBuilder: () => void }): Rea
             </button>
           </div>
         </div>
+
+        {agentTrace.length > 0 ? (
+          <div className="ro-alert ro-alert--info" role="status">
+            <div>
+              <strong>Timetable Parsing Agent steps</strong>
+              <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                {agentTrace.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ) : null}
+
+        {props.studentPersonalImport ? (
+          <div className="ro-alert ro-alert--ok" role="status">
+            Saving will add these parsed slots directly to your personal Sundial timetable in the database without overwriting classmates’ shared section data.
+          </div>
+        ) : null}
 
         {warnings.length > 0 ? (
           <div className="ro-alert ro-alert--warn" role="status">

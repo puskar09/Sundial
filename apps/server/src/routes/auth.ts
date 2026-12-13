@@ -18,6 +18,128 @@ import { parseJsonArray, parseUserPreferences, serializeUser } from '../services
 
 export const authRoutes = new Hono<AppEnv>();
 
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000;
+
+type PasswordAuthResult =
+  | { ok: true; user: UserRow }
+  | {
+      ok: false;
+      status: 401 | 423;
+      error: string;
+      locked_until?: string;
+      retry_after_seconds?: number;
+      remaining_attempts?: number;
+    };
+
+async function authenticateWithPassword(
+  db: AppDatabase,
+  emailOrHandle: string,
+  password: string,
+): Promise<PasswordAuthResult> {
+  const normalizedHandle = emailOrHandle.trim().toLowerCase();
+  const userRows = await db
+    .select()
+    .from(users)
+    .where(
+      and(
+        sql`lower(${users.email_or_handle}) = ${normalizedHandle}`,
+        eq(users.is_deleted, false),
+      ),
+    )
+    .limit(1);
+  const user = userRows[0];
+  if (!user) {
+    return { ok: false, status: 401, error: 'Invalid credentials' };
+  }
+
+  const credRows = await db
+    .select()
+    .from(userCredentials)
+    .where(eq(userCredentials.user_id, user.id))
+    .limit(1);
+  const cred = credRows[0];
+  if (!cred) {
+    return { ok: false, status: 401, error: 'Invalid credentials' };
+  }
+
+  const nowMs = Date.now();
+  if (cred.locked_until) {
+    const lockedUntilMs = Date.parse(cred.locked_until);
+    if (Number.isFinite(lockedUntilMs) && lockedUntilMs > nowMs) {
+      const retrySec = Math.max(1, Math.ceil((lockedUntilMs - nowMs) / 1000));
+      const mins = Math.floor(retrySec / 60);
+      const secs = retrySec % 60;
+      const waitLabel = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      return {
+        ok: false,
+        status: 423,
+        error: `Account temporarily locked in database after ${MAX_FAILED_LOGIN_ATTEMPTS} failed attempts. Try again in ${waitLabel}.`,
+        locked_until: cred.locked_until,
+        retry_after_seconds: retrySec,
+      };
+    }
+  }
+
+  const valid = await verifyPassword(password, cred.password_hash);
+  if (!valid) {
+    // If an old lockout just expired, restart counter from 1
+    const baseFailures =
+      cred.locked_until && Date.parse(cred.locked_until) <= nowMs ? 0 : cred.failed_attempts;
+    const nextFailures = baseFailures + 1;
+    const nowIso = new Date(nowMs).toISOString();
+
+    if (nextFailures >= MAX_FAILED_LOGIN_ATTEMPTS) {
+      const lockedUntilIso = new Date(nowMs + ACCOUNT_LOCKOUT_MS).toISOString();
+      await db
+        .update(userCredentials)
+        .set({
+          failed_attempts: nextFailures,
+          locked_until: lockedUntilIso,
+          updated_at: nowIso,
+        })
+        .where(eq(userCredentials.user_id, user.id));
+      return {
+        ok: false,
+        status: 423,
+        error: `Account locked in database for 15 minutes after ${MAX_FAILED_LOGIN_ATTEMPTS} failed sign-in attempts.`,
+        locked_until: lockedUntilIso,
+        retry_after_seconds: Math.ceil(ACCOUNT_LOCKOUT_MS / 1000),
+      };
+    }
+
+    await db
+      .update(userCredentials)
+      .set({
+        failed_attempts: nextFailures,
+        locked_until: null,
+        updated_at: nowIso,
+      })
+      .where(eq(userCredentials.user_id, user.id));
+
+    const remaining = MAX_FAILED_LOGIN_ATTEMPTS - nextFailures;
+    return {
+      ok: false,
+      status: 401,
+      error: `Invalid credentials (${remaining} attempt${remaining === 1 ? '' : 's'} left before temporary account lock).`,
+      remaining_attempts: remaining,
+    };
+  }
+
+  if (cred.failed_attempts > 0 || cred.locked_until !== null) {
+    await db
+      .update(userCredentials)
+      .set({
+        failed_attempts: 0,
+        locked_until: null,
+        updated_at: new Date(nowMs).toISOString(),
+      })
+      .where(eq(userCredentials.user_id, user.id));
+  }
+
+  return { ok: true, user };
+}
+
 const DEMO_DEFAULT_USER_BY_ROLE: Record<UserRole, string> = {
   student: SEED_IDS.users.puskar,
   cr: SEED_IDS.users.aimlbCr,
@@ -176,14 +298,24 @@ authRoutes.post('/auth/register', async (c) => {
 
   const passwordHash = await hashPassword(data.password);
 
-  await db.transaction(async (tx) => {
-    await tx.insert(users).values(newUser);
-    await tx.insert(userCredentials).values({
-      user_id: newUser.id,
-      password_hash: passwordHash,
-      updated_at: now,
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(users).values(newUser);
+      await tx.insert(userCredentials).values({
+        user_id: newUser.id,
+        password_hash: passwordHash,
+        failed_attempts: 0,
+        locked_until: null,
+        updated_at: now,
+      });
     });
-  });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (/UNIQUE constraint|SQLITE_CONSTRAINT/i.test(msg)) {
+      return c.json({ error: 'An account with this email or handle already exists' }, 409);
+    }
+    throw err;
+  }
 
   const session = await createSessionForUser(db, newUser.id, config.sessionTtlHours);
   return c.json(
@@ -217,71 +349,57 @@ authRoutes.post('/auth/enter', async (c) => {
       );
     }
 
-    const normalizedHandle = data.email_or_handle.trim().toLowerCase();
-    const userRows = await db
-      .select()
-      .from(users)
-      .where(
-        and(
-          sql`lower(${users.email_or_handle}) = ${normalizedHandle}`,
-          eq(users.is_deleted, false),
-        ),
-      )
-      .limit(1);
-    const user = userRows[0];
-    if (!user) {
-      return c.json({ error: 'Invalid credentials' }, 401);
+    const result = await authenticateWithPassword(db, data.email_or_handle, data.password);
+    if (!result.ok) {
+      return c.json(
+        {
+          error: result.error,
+          ...(result.locked_until ? { locked_until: result.locked_until } : {}),
+          ...(result.retry_after_seconds !== undefined
+            ? { retry_after_seconds: result.retry_after_seconds }
+            : {}),
+          ...(result.remaining_attempts !== undefined
+            ? { remaining_attempts: result.remaining_attempts }
+            : {}),
+        },
+        result.status,
+      );
     }
 
-    const credRows = await db
-      .select()
-      .from(userCredentials)
-      .where(eq(userCredentials.user_id, user.id))
-      .limit(1);
-    const cred = credRows[0];
-    if (!cred || !(await verifyPassword(data.password, cred.password_hash))) {
-      return c.json({ error: 'Invalid credentials' }, 401);
-    }
-
-    const session = await createSessionForUser(db, user.id, config.sessionTtlHours);
+    const session = await createSessionForUser(db, result.user.id, config.sessionTtlHours);
     return c.json({
       token: session.token,
       expires_at: session.expires_at,
       demo_mode: false,
-      user: serializeUser(user),
+      user: serializeUser(result.user),
     });
   }
 
   // Demo mode: supports either password credentials OR 1-tap role/user_id entry
   if (data.email_or_handle && data.password) {
-    const normalizedHandle = data.email_or_handle.trim().toLowerCase();
-    const userRows = await db
-      .select()
-      .from(users)
-      .where(
-        and(
-          sql`lower(${users.email_or_handle}) = ${normalizedHandle}`,
-          eq(users.is_deleted, false),
-        ),
-      )
-      .limit(1);
-    const user = userRows[0];
-    if (!user) return c.json({ error: 'Invalid credentials' }, 401);
-    const credRows = await db
-      .select()
-      .from(userCredentials)
-      .where(eq(userCredentials.user_id, user.id))
-      .limit(1);
-    const cred = credRows[0];
-    if (!cred || !(await verifyPassword(data.password, cred.password_hash))) {
-      return c.json({ error: 'Invalid credentials' }, 401);
+    const result = await authenticateWithPassword(db, data.email_or_handle, data.password);
+    if (!result.ok) {
+      return c.json(
+        {
+          error: result.error,
+          ...(result.locked_until ? { locked_until: result.locked_until } : {}),
+          ...(result.retry_after_seconds !== undefined
+            ? { retry_after_seconds: result.retry_after_seconds }
+            : {}),
+          ...(result.remaining_attempts !== undefined
+            ? { remaining_attempts: result.remaining_attempts }
+            : {}),
+        },
+        result.status,
+      );
     }
-    const session = await createSessionForUser(db, user.id, config.sessionTtlHours);
+
+    const session = await createSessionForUser(db, result.user.id, config.sessionTtlHours);
     return c.json({
       token: session.token,
       expires_at: session.expires_at,
       demo_mode: true,
-      user: serializeUser(user),
+      user: serializeUser(result.user),
     });
   }
 

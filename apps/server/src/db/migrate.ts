@@ -29,6 +29,7 @@ const MIGRATION_STATEMENTS: string[] = [
     created_at TEXT NOT NULL
   );`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_active_email ON users (email_or_handle) WHERE is_deleted = 0;`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_active_email_lower ON users (lower(email_or_handle)) WHERE is_deleted = 0;`,
   `CREATE INDEX IF NOT EXISTS idx_users_section_role ON users (section_id, role);`,
 
   `CREATE TABLE IF NOT EXISTS subjects (
@@ -173,6 +174,8 @@ const MIGRATION_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS user_credentials (
     user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id),
     password_hash TEXT NOT NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TEXT,
     updated_at TEXT NOT NULL
   );`,
 
@@ -198,5 +201,19 @@ export async function migrateDatabase(client: Client): Promise<void> {
   await client.execute('PRAGMA foreign_keys = ON;');
   for (const sql of MIGRATION_STATEMENTS) {
     await client.execute(sql);
+  }
+
+  // Idempotent additive columns for existing SQLite / Turso databases
+  const credInfo = await client.execute('PRAGMA table_info(user_credentials);');
+  const existingCols = new Set(
+    credInfo.rows.map((r) => String((r as Record<string, unknown>).name ?? '')),
+  );
+  if (!existingCols.has('failed_attempts')) {
+    await client.execute(
+      'ALTER TABLE user_credentials ADD COLUMN failed_attempts INTEGER NOT NULL DEFAULT 0;',
+    );
+  }
+  if (!existingCols.has('locked_until')) {
+    await client.execute('ALTER TABLE user_credentials ADD COLUMN locked_until TEXT;');
   }
 }

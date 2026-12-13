@@ -4,6 +4,7 @@ import {
   CreateSlotRequestSchema,
   detectSlotConflicts,
   parseTimeToMinutes,
+  StudentImportTimetableRequestSchema,
   UpdateSlotRequestSchema,
   type UserRole,
 } from '@smart-timetable/shared';
@@ -14,13 +15,14 @@ import {
   sections,
   subjects,
   timetableSlots,
+  users,
   type TimetableSlotRow,
 } from '../db/schema.js';
 import { requireAuth, requireRoles, type AppEnv } from '../middleware/context.js';
 import { recordMutation } from '../services/auditUndo.js';
 import { createId } from '../services/crypto.js';
 import { isCrOfSection, isTeacherAssignedToSection, isValidSectionBatch } from '../services/rbac.js';
-import { serializeSlot } from '../services/serializers.js';
+import { serializeSection, serializeSlot, serializeUser } from '../services/serializers.js';
 import { MAX_UPLOAD_BYTES, parseTimetableUpload } from '../services/timetableParser.js';
 
 export const timetableRoutes = new Hono<AppEnv>();
@@ -393,6 +395,8 @@ timetableRoutes.post('/timetables/parse-upload', requireAuth, async (c) => {
       filename: file.name || 'upload.bin',
       mimeType: file.type || 'application/octet-stream',
       adapter,
+      geminiApiKey: config.geminiApiKey,
+      geminiModel: config.geminiModel,
     });
     return c.json(result);
   }
@@ -424,6 +428,8 @@ timetableRoutes.post('/timetables/parse-upload', requireAuth, async (c) => {
     filename: body.filename ?? 'timetable.txt',
     mimeType: body.mime_type ?? 'text/plain',
     adapter,
+    geminiApiKey: config.geminiApiKey,
+    geminiModel: config.geminiModel,
   });
   return c.json(result);
 });
@@ -670,6 +676,209 @@ timetableRoutes.post('/timetables/commit-draft', requireAuth, async (c) => {
 
   return c.json(
     {
+      committed_count: createdSlots.length,
+      slots: createdSlots.map(serializeSlot),
+      action_ids: createdActionIds,
+    },
+    201,
+  );
+});
+
+const STUDIO_ACCENT_ROTATION = ['amber', 'sage', 'cobalt', 'terracotta', 'plum', 'teal'] as const;
+
+/**
+ * Direct Student Personal Timetable Import:
+ * Allows any authenticated student (or user) to upload a PDF/PNG timetable and commit the
+ * parsed slots directly into their own personal section in the database without overwriting
+ * shared campus sections. Atomically updates user.section_id so it loads immediately & persists.
+ */
+timetableRoutes.post('/timetables/student-import', requireAuth, async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = StudentImportTimetableRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid student timetable import payload', details: parsed.error.flatten() }, 400);
+  }
+
+  const db = c.get('db');
+  const actor = c.get('user')!;
+  const bus = c.get('bus');
+  const data = parsed.data;
+
+  const personalSectionId = `sec_my_${actor.id.replace(/[^a-zA-Z0-9]/g, '').slice(-16)}`;
+  const rawPrefix = (data.timetable_name || actor.name.split(/\s+/)[0] || 'MY')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 10);
+  const personalCode = `MY-${rawPrefix || 'TIMETABLE'}-${actor.id.slice(-4).toUpperCase()}`;
+
+  // Validate internal conflicts inside the uploaded draft before mutating anything
+  const virtualSlots: TimetableSlotRow[] = [];
+  for (const [idx, s] of data.slots.entries()) {
+    const check = detectSlotConflicts(
+      {
+        section_id: personalSectionId,
+        teacher_id: null,
+        day_of_week: s.day_of_week,
+        start_time: s.start_time,
+        end_time: s.end_time,
+        room: s.room,
+        lab_batch: s.lab_batch,
+      },
+      virtualSlots,
+    );
+    if (check.has_conflicts) {
+      return c.json(
+        {
+          error: `Draft slot #${idx + 1} overlaps another slot in your upload; commit aborted atomically`,
+          slot_index: idx,
+          conflicts: check.conflicts,
+        },
+        409,
+      );
+    }
+    virtualSlots.push({
+      id: `draft_virtual_${idx}`,
+      section_id: personalSectionId,
+      subject_id: s.subject_id ?? 'virtual',
+      teacher_id: null,
+      day_of_week: s.day_of_week,
+      start_time: s.start_time,
+      end_time: s.end_time,
+      room: s.room,
+      lab_batch: s.lab_batch,
+      source: 'ocr_draft',
+      is_deleted: false,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  const now = new Date().toISOString();
+  const createdSlots: TimetableSlotRow[] = [];
+  const createdActionIds: string[] = [];
+
+  await db.transaction(async (tx) => {
+    const existingSec = await tx
+      .select()
+      .from(sections)
+      .where(eq(sections.id, personalSectionId))
+      .limit(1);
+
+    if (!existingSec[0]) {
+      await tx.insert(sections).values({
+        id: personalSectionId,
+        code: personalCode,
+        department: 'Personal Timetable',
+        semester_or_grade: actor.academic_mode === 'school' ? 'Personal Class' : 'PDF/PNG Import',
+        batches_json: '["B1","B2"]',
+        primary_cr_user_id: null,
+        backup_cr_user_id: null,
+        attendance_threshold: 0.75,
+        is_deleted: false,
+        created_at: now,
+      });
+    } else if (existingSec[0].is_deleted) {
+      await tx
+        .update(sections)
+        .set({ is_deleted: false })
+        .where(eq(sections.id, personalSectionId));
+    }
+
+    if (data.replace_existing) {
+      const oldSlots = await tx
+        .select()
+        .from(timetableSlots)
+        .where(and(eq(timetableSlots.section_id, personalSectionId), eq(timetableSlots.is_deleted, false)));
+      for (const oldSlot of oldSlots) {
+        await tx
+          .update(timetableSlots)
+          .set({ is_deleted: true })
+          .where(eq(timetableSlots.id, oldSlot.id));
+      }
+    }
+
+    const existingSubs = await tx
+      .select()
+      .from(subjects)
+      .where(and(eq(subjects.section_id, personalSectionId), eq(subjects.is_deleted, false)));
+    const subByName = new Map(existingSubs.map((s) => [s.name.toLowerCase(), s]));
+    let accentIdx = existingSubs.length;
+
+    for (const s of data.slots) {
+      const subName = s.subject_name ?? 'Imported Subject';
+      let found = subByName.get(subName.toLowerCase());
+      if (!found) {
+        const newSub = {
+          id: createId('sub'),
+          section_id: personalSectionId,
+          code: (s.subject_code ?? subName.replace(/[^A-Za-z0-9]/g, '').slice(0, 6)).toUpperCase() || 'SUB',
+          name: subName,
+          session_type: s.session_type,
+          unit_weight: s.unit_weight,
+          teacher_id: null,
+          accent_color_token: STUDIO_ACCENT_ROTATION[accentIdx % STUDIO_ACCENT_ROTATION.length]!,
+          is_deleted: false,
+          created_at: now,
+        };
+        accentIdx += 1;
+        await tx.insert(subjects).values(newSub);
+        subByName.set(subName.toLowerCase(), newSub);
+        found = newSub;
+      }
+
+      const newSlot: TimetableSlotRow = {
+        id: createId('slot'),
+        section_id: personalSectionId,
+        subject_id: found.id,
+        teacher_id: null,
+        day_of_week: s.day_of_week,
+        start_time: s.start_time,
+        end_time: s.end_time,
+        room: s.room,
+        lab_batch: s.lab_batch === 'B1' || s.lab_batch === 'B2' ? s.lab_batch : 'ALL',
+        source: 'ocr_draft',
+        is_deleted: false,
+        created_at: now,
+      };
+      await tx.insert(timetableSlots).values(newSlot);
+      createdSlots.push(newSlot);
+
+      const actId = createId('act');
+      await tx.insert(mutationAuditLog).values({
+        id: actId,
+        actor_id: actor.id,
+        actor_role: actor.role,
+        entity_type: 'timetable_slot',
+        entity_id: newSlot.id,
+        operation: 'append',
+        before_json: null,
+        after_json: JSON.stringify(newSlot),
+        undone_at: null,
+        created_at: now,
+      });
+      createdActionIds.push(actId);
+    }
+
+    await tx
+      .update(users)
+      .set({ section_id: personalSectionId })
+      .where(eq(users.id, actor.id));
+  });
+
+  const [secRow, userRow] = await Promise.all([
+    db.select().from(sections).where(eq(sections.id, personalSectionId)).limit(1),
+    db.select().from(users).where(eq(users.id, actor.id)).limit(1),
+  ]);
+
+  bus.publishSectionEvent(personalSectionId, 'timetable.draft_committed', {
+    section_id: personalSectionId,
+    committed_count: createdSlots.length,
+    actor_id: actor.id,
+  });
+
+  return c.json(
+    {
+      section: serializeSection(secRow[0]!),
+      user: serializeUser(userRow[0]!),
       committed_count: createdSlots.length,
       slots: createdSlots.map(serializeSlot),
       action_ids: createdActionIds,

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sundial</string>
+    <string name="title_activity_main">Sundial</string>
+    <string name="package_name">app.sundial.campus</string>
+    <string name="custom_url_scheme">app.sundial.campus</string>
+</resources>
