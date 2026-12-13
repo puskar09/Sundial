@@ -12,12 +12,13 @@ build/
 .env.local
 .env.*.local
 
-# Local SQLite databases
+# Local SQLite databases & OCR cache
 *.db
 *.db-shm
 *.db-wal
 *.sqlite
 *.sqlite3
+*.traineddata
 
 # Test coverage & logs
 coverage/
