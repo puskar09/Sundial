@@ -304,7 +304,12 @@ function splitCompoundBatchCell(
     return [{ text: cellText, teacher: facultyText?.trim() || null }];
   }
 
-  return parts.map((p, idx) => ({
+  // If the cell has explicit B1/B2 segments plus trailing stray faculty fragments (e.g. "A Dixit" / "J T"),
+  // retain only the batch-bearing segments so teacher sub-rows never become phantom lecture slots.
+  const batchParts = parts.filter((p) => /\bB[12]\b/i.test(p));
+  const effectiveParts = batchParts.length >= 2 ? batchParts : parts;
+
+  return effectiveParts.map((p, idx) => ({
     text: p,
     teacher: teachers[idx] ?? teachers[0] ?? null,
   }));
@@ -941,11 +946,42 @@ export function compileVisionTableGeometry(payload: VisionTableGeometryPayload):
   };
 }
 
+export const GEMINI_VISION_FALLBACK_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3-flash-preview',
+  'gemini-3.5-flash',
+  'gemini-flash-latest',
+] as const;
+
+function buildGeminiModelChain(preferred?: string): string[] {
+  const normalized = (preferred ?? '')
+    .trim()
+    .replace(/^models\//i, '');
+  const list = [
+    ...(normalized ? [normalized] : []),
+    ...GEMINI_VISION_FALLBACK_MODELS,
+  ];
+  return Array.from(new Set(list));
+}
+
+function extractSafeGoogleErrorMessage(rawBody: string, status: number): string {
+  try {
+    const parsed = JSON.parse(rawBody) as { error?: { message?: string } };
+    const msg = parsed?.error?.message?.trim();
+    if (msg) return `HTTP ${status}: ${msg.slice(0, 140)}`;
+  } catch {
+    // ignore JSON parse errors
+  }
+  return `HTTP ${status}`;
+}
+
 /**
  * Stage 1: Multimodal Gemini Vision Table Geometry Extractor Agent.
  * Reads real photographed / PNG / PDF college timetables (merged cells, dot-times like
  * "8.15 AM to 9.05 AM", 2-sub-row faculty names, [B1]/[B2] labs, top-right Room No)
  * and hands structured geometry to Stage 2+3 deterministic compiler & value adjuster.
+ * Automatically fails over across active Gemini Flash models on 404/429/503 responses.
  */
 async function parseWithGeminiVisionAgent(params: {
   buffer: Uint8Array;
@@ -961,9 +997,8 @@ async function parseWithGeminiVisionAgent(params: {
   trace: string[];
 }> {
   const { buffer, mimeType, filename, apiKey, model } = params;
-  const trace: string[] = [
-    `Stage 1: Invoked Gemini Vision Table Agent (${model}) on ${filename} (${Math.round(buffer.byteLength / 1024)} KB)`,
-  ];
+  const candidates = buildGeminiModelChain(model);
+  const trace: string[] = [];
 
   const prompt = [
     'You are Sundial Vision Table-Geometry Agent. Carefully inspect this college/school timetable image or PDF.',
@@ -1002,50 +1037,91 @@ async function parseWithGeminiVisionAgent(params: {
     '- When a cell spans 2 or 3 columns horizontally, set start_col and end_col accurately AND set start_time / end_time to cover the full merged span.',
   ].join('\n');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            {
-              inline_data: {
-                mime_type: mimeType,
-                data: Buffer.from(buffer).toString('base64'),
-              },
+  const requestBody = JSON.stringify({
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          {
+            inline_data: {
+              mime_type: mimeType,
+              data: Buffer.from(buffer).toString('base64'),
             },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: 'application/json',
+          },
+        ],
       },
-    }),
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      responseMimeType: 'application/json',
+    },
   });
 
-  if (!res.ok) {
-    throw new Error(`Gemini Vision API responded with HTTP ${res.status}`);
+  let lastError = 'Gemini Vision API unavailable';
+  for (const candidate of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: requestBody,
+        signal: AbortSignal.timeout(25_000),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'network timeout';
+      lastError = `${candidate}: ${msg}`;
+      trace.push(`Vision failover: ${candidate} failed (${msg}), trying next model`);
+      continue;
+    }
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      const detail = extractSafeGoogleErrorMessage(errBody, res.status);
+      lastError = `${candidate} (${detail})`;
+      // Retry on deprecated/unavailable/rate-limited/overloaded models
+      if ([404, 429, 500, 502, 503, 504].includes(res.status)) {
+        trace.push(`Vision failover: ${candidate} returned HTTP ${res.status}, trying next model`);
+        continue;
+      }
+      // Hard auth error (401/403) or bad request — fail immediately
+      throw new Error(`Gemini Vision API rejected request (${detail})`);
+    }
+
+    const payload = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    const cleanedJson = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    if (!cleanedJson) {
+      lastError = `${candidate} returned empty JSON`;
+      trace.push(`Vision failover: ${candidate} returned empty output, trying next model`);
+      continue;
+    }
+
+    let parsedGeometry: VisionTableGeometryPayload;
+    try {
+      parsedGeometry = JSON.parse(cleanedJson) as VisionTableGeometryPayload;
+    } catch {
+      lastError = `${candidate} returned malformed JSON`;
+      trace.push(`Vision failover: ${candidate} returned malformed JSON, trying next model`);
+      continue;
+    }
+
+    trace.push(
+      `Stage 1: Invoked Gemini Vision Table Agent (${candidate}) on ${filename} (${Math.round(buffer.byteLength / 1024)} KB)`,
+    );
+    const compiled = compileVisionTableGeometry(parsedGeometry);
+    return {
+      draft_slots: compiled.draft_slots,
+      warnings: compiled.warnings,
+      adjustments: compiled.adjustments,
+      table_metadata: compiled.table_metadata,
+      trace: [...trace, ...compiled.trace],
+    };
   }
 
-  const payload = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-  const cleanedJson = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-  const parsedGeometry = JSON.parse(cleanedJson) as VisionTableGeometryPayload;
-
-  const compiled = compileVisionTableGeometry(parsedGeometry);
-  return {
-    draft_slots: compiled.draft_slots,
-    warnings: compiled.warnings,
-    adjustments: compiled.adjustments,
-    table_metadata: compiled.table_metadata,
-    trace: [...trace, ...compiled.trace],
-  };
+  throw new Error(`Gemini Vision API failed across all models (${lastError})`);
 }
 
 export async function parseTimetableUpload(params: {
@@ -1122,7 +1198,7 @@ export async function parseTimetableUpload(params: {
           mimeType: resolvedMime,
           filename,
           apiKey: geminiApiKey,
-          model: geminiModel || 'gemini-2.5-flash',
+          model: geminiModel || 'gemini-3.5-flash-lite',
         });
         if (vision.draft_slots.length > 0) {
           return {

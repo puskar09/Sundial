@@ -93,6 +93,6 @@ export function loadServerConfig(
     sseHeartbeatMs: overrides.sseHeartbeatMs ?? Number(env.SSE_HEARTBEAT_MS ?? 25000),
     ocrEnabled: overrides.ocrEnabled ?? (env.OCR_ENABLED ?? 'true').toLowerCase() !== 'false',
     geminiApiKey: overrides.geminiApiKey ?? (env.GEMINI_API_KEY?.trim() || undefined),
-    geminiModel: overrides.geminiModel ?? (env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash'),
+    geminiModel: overrides.geminiModel ?? (env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite'),
   };
 }

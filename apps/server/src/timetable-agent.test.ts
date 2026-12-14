@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 import { createDatabase } from './db/client.js';
 import { loadServerConfig } from './db/config.js';
@@ -6,7 +6,9 @@ import { migrateDatabase } from './db/migrate.js';
 import { seedCampusDatabase } from './db/seed.js';
 import {
   compileVisionTableGeometry,
+  FreeLocalOcrAdapter,
   parseLinesToDraftSlots,
+  parseTimetableUpload,
   type VisionTableGeometryPayload,
 } from './services/timetableParser.js';
 
@@ -169,6 +171,61 @@ describe('4-Stage Agentic Table Geometry Compiler & Value Adjuster (RUAS AIML Ta
       expect(data.committed_count).toBe(7);
     } finally {
       handle.client.close();
+    }
+  });
+
+  it('automatically fails over across deprecated (404) and overloaded (503) Gemini Vision models', async () => {
+    const fakePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const calls: string[] = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (calls.length === 1) {
+        return new Response(JSON.stringify({ error: { code: 404, message: 'Deprecated model' } }), { status: 404 });
+      }
+      if (calls.length === 2) {
+        return new Response(JSON.stringify({ error: { code: 503, message: 'High demand' } }), { status: 503 });
+      }
+      const visionPayload: VisionTableGeometryPayload = {
+        default_room: 'A 306',
+        time_columns: [{ col_index: 1, start_time: '09:05', end_time: '10:45', is_break: false }],
+        cells: [
+          {
+            day_of_week: 1,
+            start_col: 1,
+            end_col: 1,
+            subject_code_hint: 'AIC205A',
+            subject_name: 'Machine Learning-2',
+            teacher_hint: 'Dr. Swetha K B',
+          },
+        ],
+      };
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(visionPayload) }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    try {
+      const res = await parseTimetableUpload({
+        buffer: fakePng,
+        filename: 'ruas.png',
+        mimeType: 'image/png',
+        adapter: new FreeLocalOcrAdapter(),
+        geminiApiKey: 'test-key',
+        geminiModel: 'gemini-2.5-flash',
+      });
+      expect(res.agent_engine).toBe('gemini_vision');
+      expect(res.draft_slots.length).toBe(1);
+      expect(res.draft_slots[0]?.subject_name).toBe('Machine Learning-2');
+      expect(res.draft_slots[0]?.room).toBe('A-306');
+      expect(calls.length).toBe(3);
+      expect(res.agent_trace.some((t) => t.includes('returned HTTP 404'))).toBe(true);
+      expect(res.agent_trace.some((t) => t.includes('returned HTTP 503'))).toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
     }
   });
 });
